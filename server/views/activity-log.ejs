@@ -1,0 +1,6 @@
+<div class="page-heading"><div><h1>操作履歴</h1><p class="lead">削除済みユーザーを含む、管理者による変更の記録です。</p></div></div>
+<section class="panel history-panel">
+  <div class="panel-heading"><h2>すべての変更履歴</h2><span class="muted"><%= count(total) %> 件</span></div>
+  <%- include('activity-entries') %>
+  <%- include('pagination', { current: page, last: pages, url: '/admin/activity?page=' }) %>
+</section>

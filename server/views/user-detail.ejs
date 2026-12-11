@@ -1,0 +1,91 @@
+<a class="back-link" href="/admin/users">← ユーザー一覧に戻る</a>
+<div class="page-heading"><div><h1>ユーザー詳細</h1></div></div>
+<section class="panel identity-panel">
+  <span class="avatar large"><%= Array.from(user.name)[0] %></span>
+  <div class="identity-copy">
+    <h2><%= user.name %></h2>
+    <p><%= user.email ?? 'メールアドレス未登録' %></p>
+    <small>#<%= user.id %> · <%= formatDate(user.created_at) %> 登録 · <%= user.is_admin ? '管理者' : user.is_guest ? 'ゲスト' : '登録済み' %> · <%= user.is_suspended ? '停止中' : '利用中' %></small>
+  </div>
+</section>
+<section class="stats-grid detail-stats" aria-label="ユーザーの統計">
+  <% for (const [title, value, unit] of [['所持コイン', user.coins, '枚'], ['累計寄付コイン', user.total_donated, '枚'], ['累計スピン', user.total_spins, '回'], ['当たり回数', user.total_wins, '回']]) { %>
+    <article class="stat-card"><div class="stat-label"><%= title %></div><div class="stat-value"><%= count(value) %><small><%= unit %></small></div></article>
+  <% } %>
+</section>
+<nav class="section-nav" aria-label="ユーザー詳細メニュー">
+  <a href="#profile">プロフィール</a><a href="#coins">コイン調整</a><a href="#spins">プレイ履歴</a><a href="#ledger">コイン履歴</a><a href="#audit">変更履歴</a>
+  <% if (canDelete) { %><a href="#delete">削除</a><% } %>
+</nav>
+<div class="edit-grid">
+  <section class="panel form-panel" id="profile"><h2>プロフィール編集</h2>
+    <% if (user.is_admin) { %>
+      <p class="form-note">管理者の登録情報は本人の管理者設定から変更できます。</p>
+    <% } else { %>
+      <form method="post" action="/admin/users/<%= user.id %>/profile" class="stack">
+        <%- include('form-security-fields', { user }) %>
+        <label>表示名<input name="name" maxlength="40" value="<%= user.name %>" required></label>
+        <% if (!user.is_guest) { %><label>メールアドレス<input type="email" name="email" maxlength="254" value="<%= user.email %>" required></label><% } %>
+        <label>変更理由<input name="reason" maxlength="300" required></label>
+        <button class="button secondary">プロフィールを保存</button>
+      </form>
+    <% } %>
+  </section>
+  <section class="panel form-panel" id="coins"><h2>コイン残高の調整</h2>
+    <p class="form-note">正の数で追加、負の数で減算します。現在の残高は <%= count(user.coins) %> 枚です。</p>
+    <form method="post" action="/admin/users/<%= user.id %>/coins" class="stack">
+      <%- include('form-security-fields', { user }) %><input type="hidden" name="request_id" value="<%= requestId %>">
+      <label>調整する枚数<input type="number" name="amount" min="-1000000" max="1000000" step="1" required></label>
+      <label>調整理由<input name="reason" maxlength="300" required></label>
+      <label class="checkbox-label"><input type="checkbox" name="confirm_adjustment" value="1" required>対象ユーザーと調整内容を確認しました</label>
+      <button class="button primary">コインを調整する</button>
+    </form>
+  </section>
+</div>
+<% if (!user.is_admin) { %>
+  <section class="panel status-panel"><div><h2><%= user.is_suspended ? '利用を再開する' : 'アカウントの利用停止' %></h2>
+    <p class="form-note">停止中はログインとプレイが制限されます。保存データは引き継げます。</p></div>
+    <form method="post" action="/admin/users/<%= user.id %>/status" class="stack">
+      <%- include('form-security-fields', { user }) %><input type="hidden" name="suspended" value="<%= user.is_suspended ? '0' : '1' %>">
+      <label>変更理由<input name="reason" maxlength="300" required></label>
+      <label class="checkbox-label"><input type="checkbox" name="confirm_status" value="1" required>対象ユーザーと変更内容を確認しました</label>
+      <button class="button <%= user.is_suspended ? 'secondary' : 'danger' %>"><%= user.is_suspended ? '利用を再開する' : 'このユーザーの利用を停止する' %></button>
+    </form>
+  </section>
+<% } %>
+<section class="panel history-panel" id="spins">
+  <div class="panel-heading"><h2>プレイ履歴</h2><span class="muted"><%= count(spinCount) %> 件</span></div>
+  <div class="table-scroll"><table><thead><tr><th>日時</th><th>支援先</th><th>ベット</th><th>還元</th><th>寄付</th><th>結果</th></tr></thead><tbody>
+    <% for (const row of spins) { %>
+      <tr><td class="date"><%= formatDate(row.created_at) %></td><td><%= row.project_name %></td><td><%= count(row.bet) %></td><td><%= count(row.payout) %></td><td><%= count(row.donation) %></td><td><%= row.result.isWin ? '当たり' : 'はずれ' %></td></tr>
+    <% } %>
+    <% if (!spins.length) { %><tr><td class="empty-cell" colspan="6">プレイ履歴はまだありません。</td></tr><% } %>
+  </tbody></table></div>
+  <%- include('pagination', { current: spinPage, last: Math.ceil(spinCount / 10), url: '?credits=' + coinPage + '&audit=' + auditPage + '&spins=' }) %>
+</section>
+<section class="panel history-panel" id="ledger">
+  <div class="panel-heading"><h2>コイン履歴</h2><span class="muted"><%= count(creditCount) %> 件</span></div>
+  <div class="table-scroll"><table><thead><tr><th>日時</th><th>内容</th><th>増減</th><th>操作後の残高</th></tr></thead><tbody>
+    <% for (const row of credits) { %><tr><td class="date"><%= formatDate(row.created_at) %></td><td><%= labels[row.type] ?? row.type %></td><td><%= row.amount > 0 ? '+' : '' %><%= count(row.amount) %></td><td><%= count(row.balance_after) %></td></tr><% } %>
+    <% if (!credits.length) { %><tr><td class="empty-cell" colspan="4">コイン履歴はまだありません。</td></tr><% } %>
+  </tbody></table></div>
+  <%- include('pagination', { current: coinPage, last: Math.ceil(creditCount / 10), url: '?spins=' + spinPage + '&audit=' + auditPage + '&credits=' }) %>
+</section>
+<section class="panel history-panel" id="audit">
+  <div class="panel-heading"><h2>管理者による変更履歴</h2><span class="muted"><%= count(auditCount) %> 件</span></div>
+  <%- include('activity-entries') %>
+  <%- include('pagination', { current: auditPage, last: Math.ceil(auditCount / 10), url: '?spins=' + spinPage + '&credits=' + coinPage + '&audit=' }) %>
+</section>
+<% if (canDelete) { %>
+  <section class="panel status-panel deletion-panel" id="delete"><div><h2>ユーザーを完全に削除する</h2>
+    <p class="form-note">ユーザー #<%= user.id %>「<%= user.name %>」のアカウントとプレイ・コイン履歴を削除します。元には戻せません。管理者の操作記録は残ります。</p></div>
+    <form method="post" action="/admin/users/<%= user.id %>/delete" class="stack">
+      <%- include('form-security-fields', { user }) %>
+      <label>削除理由<textarea name="reason" maxlength="300" rows="2" required></textarea></label>
+      <label>確認用ユーザーID<input type="number" name="confirm_user_id" min="1" step="1" placeholder="<%= user.id %>" required></label>
+      <label>ログイン中の管理者のパスワード<input type="password" name="current_password" autocomplete="current-password" required></label>
+      <label class="checkbox-label"><input type="checkbox" name="confirm_deletion" value="1" required>このユーザーと履歴を完全に削除することを確認しました</label>
+      <button class="button danger">このユーザーを完全に削除する</button>
+    </form>
+  </section>
+<% } %>

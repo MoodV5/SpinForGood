@@ -1,0 +1,19 @@
+build:
+  name: Build unsigned iPhone IPA for local signing
+  steps:
+    - eas/checkout
+    - eas/install_node_modules
+    - eas/prebuild
+    - run:
+        name: Install CocoaPods dependencies
+        working_directory: ./ios
+        command: pod install
+    - eas/configure_eas_update
+    - run:
+        name: Build and package unsigned Release app
+        command: bash scripts/build-unsigned-ios.sh
+    - eas/upload_artifact:
+        name: Upload unsigned IPA (requires local signing)
+        inputs:
+          type: application-archive
+          path: dist/unsigned-ios/SpinForGood-unsigned.ipa

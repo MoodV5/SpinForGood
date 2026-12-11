@@ -1,0 +1,14 @@
+<div class="page-heading"><div><h1>管理者設定</h1><p class="lead">再設定後は、新しい情報で全端末にログインし直してください。</p></div></div>
+<section class="panel form-panel account-panel">
+  <form method="post" action="/admin/account" class="stack">
+    <input type="hidden" name="csrf" value="<%= csrf %>">
+    <input type="hidden" name="version" value="<%= actor.version %>">
+    <label>表示名<input name="name" maxlength="40" value="<%= actor.name %>" required></label>
+    <label>メールアドレス<input type="email" name="email" maxlength="254" value="<%= actor.email %>" autocomplete="username" required></label>
+    <label>現在のパスワード<input type="password" name="current_password" autocomplete="current-password" required></label>
+    <label>新しいパスワード<input type="password" name="password" minlength="10" maxlength="128" autocomplete="new-password" required></label>
+    <label>新しいパスワードの確認<input type="password" name="password_confirmation" minlength="10" maxlength="128" autocomplete="new-password" required></label>
+    <label>変更理由<input name="reason" maxlength="300" required></label>
+    <button class="button primary">管理者アカウントを再設定する</button>
+  </form>
+</section>

@@ -1,138 +1,201 @@
-// Game state management via React Context
-// Manages coins, donation totals, per-project tracking, and slot history
+import React, { createContext, useContext, useState, useCallback, useEffect, useRef } from 'react';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { Text } from '../components/AppText';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { BET_OPTIONS, INITIAL_COINS } from '../constants/slotConfig';
+import { COLORS } from '../constants/theme';
+import { DONATION_PROJECTS, type DonationProject, type RankingEntry } from '../services/mockData';
+import { spin, SpinResult } from '../services/slotEngine';
+import { applySpin, createInitialState, GameState } from '../services/gameState';
+import { createGameStorage } from '../services/gameStorage';
+import { ArcadeButton, PixelHeart } from '../components/ArcadeUI';
+import { gameApi } from '../services/gameApiClient';
+import { GameApiError, type ApiSnapshot, type PlayerProfile } from '../services/gameApi';
+import { AuthScreen } from '../screens/AuthScreen';
 
-import React, { createContext, useContext, useState, useCallback, useRef } from 'react';
-import { INITIAL_COINS } from '../constants/slotConfig';
-
-export interface SlotLog {
-  id: number;
-  bet: number;
-  payout: number;
-  donation: number;
-  symbols: string[];
-  projectId: string;
-  projectName: string;
-  timestamp: Date;
-}
-
-interface GameState {
-  coins: number;
-  totalDonated: number;
-  donationsByProject: Record<string, number>; // projectId → total donated
-  slotLogs: SlotLog[];
-  totalSpins: number;
-  totalWins: number;
-}
+export type { SlotLog } from '../services/gameState';
 
 interface GameContextType extends GameState {
-  placeBet: (amount: number) => boolean;
-  addWinnings: (
-    payout: number,
-    donation: number,
-    symbols: string[],
-    bet: number,
-    projectId: string,
-    projectName: string,
-  ) => void;
-  addLoss: (symbols: string[], bet: number, projectId: string, projectName: string) => void;
-  refillCoins: () => void;
+  backendEnabled: boolean;
+  projects: DonationProject[];
+  profile: PlayerProfile | null;
+  rankings: RankingEntry[] | null;
+  history: ApiSnapshot['history'] | null;
+  playSpin: (bet: number, projectId: string) => Promise<SpinResult | null>;
+  refillCoins: () => Promise<void>;
+  refresh: () => Promise<void>;
+  register: (name: string, email: string, password: string, confirmation: string) => Promise<void>;
+  login: (email: string, password: string) => Promise<void>;
+  logout: () => Promise<void>;
 }
 
+const storage = createGameStorage(AsyncStorage);
 const GameContext = createContext<GameContextType | undefined>(undefined);
 
 export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [state, setState] = useState<GameState>({
-    coins: INITIAL_COINS,
-    totalDonated: 0,
-    donationsByProject: {},
-    slotLogs: [],
-    totalSpins: 0,
-    totalWins: 0,
-  });
+  const [state, setState] = useState(createInitialState);
+  const [remote, setRemote] = useState<ApiSnapshot | null>(null);
+  const [loadStatus, setLoadStatus] = useState<'loading' | 'ready' | 'error' | 'auth'>('loading');
+  const [loadAttempt, setLoadAttempt] = useState(0);
+  const [loadError, setLoadError] = useState('');
+  const stateRef = useRef(state);
+  const remoteRef = useRef<ApiSnapshot | null>(null);
+  const busy = useRef(false);
+  const ready = useRef(false);
 
-  const coinsRef = useRef(state.coins);
-  coinsRef.current = state.coins;
-
-  const placeBet = useCallback((amount: number): boolean => {
-    if (coinsRef.current < amount) return false;
-    setState(prev => ({
-      ...prev,
-      coins: prev.coins - amount,
-    }));
-    return true;
+  const adopt = useCallback((snapshot: ApiSnapshot) => {
+    const previous = remoteRef.current;
+    if (previous?.profile.id === snapshot.profile.id && previous.version > snapshot.version) return;
+    remoteRef.current = snapshot;
+    setRemote(snapshot);
+    stateRef.current = snapshot.state;
+    setState(snapshot.state);
   }, []);
 
-  const addWinnings = useCallback((
-    payout: number,
-    donation: number,
-    symbols: string[],
-    bet: number,
-    projectId: string,
-    projectName: string,
-  ) => {
-    setState(prev => ({
-      ...prev,
-      coins: prev.coins + payout,
-      totalDonated: prev.totalDonated + donation,
-      donationsByProject: {
-        ...prev.donationsByProject,
-        [projectId]: (prev.donationsByProject[projectId] || 0) + donation,
-      },
-      totalSpins: prev.totalSpins + 1,
-      totalWins: prev.totalWins + 1,
-      slotLogs: [
-        {
-          id: prev.slotLogs.length + 1,
-          bet,
-          payout,
-          donation,
-          symbols,
-          projectId,
-          projectName,
-          timestamp: new Date(),
-        },
-        ...prev.slotLogs,
-      ],
-    }));
+  useEffect(() => {
+    let cancelled = false;
+    ready.current = false;
+    const load = async () => {
+      if (gameApi) {
+        const snapshot = await gameApi.restore();
+        if (!snapshot) return null;
+        if (!cancelled) adopt(snapshot);
+        return snapshot.state;
+      }
+      return storage.load();
+    };
+    load().then(saved => {
+      if (cancelled) return;
+      if (!saved) { setLoadStatus('auth'); return; }
+      stateRef.current = saved;
+      setState(saved);
+      ready.current = true;
+      setLoadStatus('ready');
+    }).catch(error => {
+      if (!cancelled) {
+        setLoadError(gameApi && error instanceof Error ? error.message : '保存データを読み込めませんでした。');
+        setLoadStatus(error instanceof GameApiError && error.status === 401 ? 'auth' : 'error');
+      }
+    });
+    return () => { cancelled = true; ready.current = false; };
+  }, [loadAttempt, adopt]);
+
+  const playSpin = useCallback(async (bet: number, projectId: string) => {
+    if (!ready.current || busy.current) return null;
+    const project = (remoteRef.current?.projects ?? DONATION_PROJECTS).find(item => item.id === projectId);
+    if (!project || !BET_OPTIONS.includes(bet) || stateRef.current.coins < bet) return null;
+    busy.current = true;
+    try {
+      if (gameApi) {
+        try {
+          const response = await gameApi.spin(bet, projectId);
+          adopt(response.snapshot);
+          if (!response.result) throw new Error('抽選結果を確認できませんでした。再読み込みしてください。');
+          return response.result;
+        } catch (error) {
+          if (error instanceof GameApiError && error.code === 'INSUFFICIENT_COINS') {
+            adopt(await gameApi.load());
+            return null;
+          }
+          throw error;
+        }
+      }
+      const result = spin(bet, project.selfReturnRate);
+      const next = applySpin(stateRef.current, bet, project, result);
+      await storage.save(next);
+      stateRef.current = next;
+      setState(next);
+      return result;
+    } finally { busy.current = false; }
+  }, [adopt]);
+
+  const refillCoins = useCallback(async () => {
+    if (!ready.current || busy.current) return;
+    busy.current = true;
+    try {
+      if (gameApi) { adopt((await gameApi.refill()).snapshot); return; }
+      const next = { ...stateRef.current, coins: stateRef.current.coins + INITIAL_COINS };
+      await storage.save(next);
+      stateRef.current = next;
+      setState(next);
+    } finally { busy.current = false; }
+  }, [adopt]);
+
+  const refresh = useCallback(async () => {
+    if (!gameApi || !ready.current || busy.current) return;
+    busy.current = true;
+    try { adopt(await gameApi.load()); } finally { busy.current = false; }
+  }, [adopt]);
+
+  const completeAuth = useCallback((snapshot: ApiSnapshot) => {
+    adopt(snapshot);
+    ready.current = true;
+    setLoadError('');
+    setLoadStatus('ready');
+  }, [adopt]);
+
+  const register = useCallback(async (name: string, email: string, password: string, confirmation: string) => {
+    if (!gameApi || busy.current) throw new Error('しばらく待ってからお試しください。');
+    busy.current = true;
+    try {
+      const snapshot = remoteRef.current?.profile.isGuest
+        ? await gameApi.register(name, email, password, confirmation)
+        : await gameApi.signup(name, email, password, confirmation);
+      completeAuth(snapshot);
+    } finally { busy.current = false; }
+  }, [completeAuth]);
+
+  const login = useCallback(async (email: string, password: string) => {
+    if (!gameApi || busy.current) throw new Error('しばらく待ってからお試しください。');
+    busy.current = true;
+    try { completeAuth(await gameApi.login(email, password)); } finally { busy.current = false; }
+  }, [completeAuth]);
+
+  const continueAsGuest = useCallback(async () => {
+    if (!gameApi || busy.current) return;
+    busy.current = true;
+    try { completeAuth(await gameApi.guest()); } finally { busy.current = false; }
+  }, [completeAuth]);
+
+  const logout = useCallback(async () => {
+    if (!gameApi || busy.current) throw new Error('しばらく待ってからお試しください。');
+    busy.current = true;
+    try {
+      await gameApi.logout();
+      ready.current = false;
+      remoteRef.current = null;
+      setRemote(null);
+      const initial = createInitialState();
+      stateRef.current = initial;
+      setState(initial);
+      setLoadError('');
+      setLoadStatus('auth');
+    } finally { busy.current = false; }
   }, []);
 
-  const addLoss = useCallback((
-    symbols: string[],
-    bet: number,
-    projectId: string,
-    projectName: string,
-  ) => {
-    setState(prev => ({
-      ...prev,
-      totalSpins: prev.totalSpins + 1,
-      slotLogs: [
-        {
-          id: prev.slotLogs.length + 1,
-          bet,
-          payout: 0,
-          donation: 0,
-          symbols,
-          projectId,
-          projectName,
-          timestamp: new Date(),
-        },
-        ...prev.slotLogs,
-      ],
-    }));
-  }, []);
+  if (loadStatus === 'auth') {
+    return <AuthScreen onLogin={login} onRegister={register} onGuest={continueAsGuest}
+      notice={loadError ? 'もう一度ログインしてください。プレイデータはサーバーに保存されています。' : ''} />;
+  }
 
-  const refillCoins = useCallback(() => {
-    setState(prev => ({
-      ...prev,
-      coins: prev.coins + INITIAL_COINS,
-    }));
-  }, []);
+  if (loadStatus !== 'ready') {
+    return <View style={styles.loading}>
+      <PixelHeart size={44} />
+      <Text style={styles.title}>SpinForGood</Text>
+      {loadStatus === 'loading'
+        ? <><ActivityIndicator color={COLORS.mint} /><Text style={styles.message}>プレイデータを読み込み中…</Text></>
+        : <><Text style={styles.message}>{loadError} 再読み込みをお試しください。</Text>
+          <ArcadeButton title="再読み込み" icon="refresh" onPress={() => { setLoadStatus('loading'); setLoadAttempt(value => value + 1); }} />
+          {gameApi && <ArcadeButton title="ログイン画面へ" icon="log-in-outline" onPress={() => setLoadStatus('auth')} />}
+        </>}
+    </View>;
+  }
 
-  return (
-    <GameContext.Provider value={{ ...state, placeBet, addWinnings, addLoss, refillCoins }}>
-      {children}
-    </GameContext.Provider>
-  );
+  return <GameContext.Provider value={{ ...state, playSpin, refillCoins, refresh, register, login, logout,
+    backendEnabled: Boolean(gameApi), projects: remote?.projects ?? DONATION_PROJECTS,
+    profile: remote?.profile ?? null, rankings: remote?.rankings ?? null, history: remote?.history ?? null }}>
+    {children}
+  </GameContext.Provider>;
 };
 
 export const useGame = (): GameContextType => {
@@ -140,3 +203,9 @@ export const useGame = (): GameContextType => {
   if (!context) throw new Error('useGame must be used within a GameProvider');
   return context;
 };
+
+const styles = StyleSheet.create({
+  loading: { flex: 1, backgroundColor: COLORS.background, alignItems: 'center', justifyContent: 'center', padding: 32, gap: 20 },
+  title: { color: COLORS.textPrimary, fontWeight: '700', fontSize: 24 },
+  message: { color: COLORS.textSecondary, textAlign: 'center', lineHeight: 24 },
+});

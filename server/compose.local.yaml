@@ -1,0 +1,42 @@
+name: spinforgood-local
+services:
+  db:
+    image: mysql:8.4
+    command: ["--bind-address=127.0.0.1", "--mysqlx=OFF"]
+    environment:
+      MYSQL_DATABASE: spinforgood
+      MYSQL_USER: spinforgood
+      MYSQL_PASSWORD: ${SPINFORGOOD_LOCAL_DB_PASSWORD:?Run scripts/local-backend.ps1 first}
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+    ports:
+      - "8000:8000"
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_PASSWORD\" mysql --host=127.0.0.1 --user=\"$$MYSQL_USER\" \"$$MYSQL_DATABASE\" --execute='SELECT 1'"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+  api:
+    build: .
+    # The API uses the database's loopback address over a shared network namespace.
+    network_mode: service:db
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_DATABASE: spinforgood
+      DB_USERNAME: spinforgood
+      DB_PASSWORD: ${SPINFORGOOD_LOCAL_DB_PASSWORD:?Run scripts/local-backend.ps1 first}
+      HOST: 0.0.0.0
+      PORT: 8000
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8000/api/v1/health', { signal: AbortSignal.timeout(3000) }).then(response => { if (!response.ok) process.exitCode = 1 }).catch(() => { process.exitCode = 1 })"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+volumes:
+  mysql-data:

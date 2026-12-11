@@ -1,32 +1,37 @@
 // SlotReel: A single animated reel that scrolls through symbols vertically
 
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Text, Animated, Easing, StyleSheet } from 'react-native';
+import { View, Animated, Easing, Platform, StyleSheet } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { SLOT_SYMBOLS, SYMBOL_SIZE, VISIBLE_SYMBOLS } from '../constants/slotConfig';
-import { COLORS } from '../constants/theme';
+import { CABINET } from '../constants/cabinetTheme';
 import { generateStrip } from '../services/slotEngine';
+import { ClassicSlotSymbol } from './ClassicSlotSymbol';
+import { useReducedMotion } from './ArcadeUI';
 
 import { SoundManager } from '../services/soundManager';
-
-const WINDOW_HEIGHT = SYMBOL_SIZE * VISIBLE_SYMBOLS;
 
 interface SlotReelProps {
   targetIndex: number;
   isSpinning: boolean;
   reelIndex: number;
   onStopped: () => void;
+  symbolSize?: number;
+  reelWidth?: number;
 }
 
-export const SlotReel: React.FC<SlotReelProps> = ({ targetIndex, isSpinning, reelIndex, onStopped }) => {
+export const SlotReel: React.FC<SlotReelProps> = ({ targetIndex, isSpinning, reelIndex, onStopped, symbolSize = SYMBOL_SIZE, reelWidth = SYMBOL_SIZE + 20 }) => {
   const scrollY = useRef(new Animated.Value(0)).current;
+  const reducedMotion = useReducedMotion();
   const [strip, setStrip] = useState<number[]>(() => {
     const initial: number[] = [];
     for (let i = 0; i < VISIBLE_SYMBOLS; i++) {
-      initial.push(Math.floor(Math.random() * SLOT_SYMBOLS.length));
+      initial.push(i === 1 ? targetIndex : (targetIndex + i + 1) % SLOT_SYMBOLS.length);
     }
     return initial;
   });
   const prevSpinningRef = useRef(false);
+  useEffect(() => () => { scrollY.stopAnimation(); }, [scrollY]);
 
   useEffect(() => {
     if (isSpinning && !prevSpinningRef.current) {
@@ -34,14 +39,14 @@ export const SlotReel: React.FC<SlotReelProps> = ({ targetIndex, isSpinning, ree
       setStrip(newStrip);
       scrollY.setValue(0);
 
-      const totalScroll = (newStrip.length - VISIBLE_SYMBOLS) * SYMBOL_SIZE;
-      const duration = 1200 + reelIndex * 600;
+      const totalScroll = (newStrip.length - VISIBLE_SYMBOLS) * symbolSize;
+      const duration = reducedMotion ? 100 + reelIndex * 80 : 1200 + reelIndex * 600;
 
       Animated.timing(scrollY, {
         toValue: -totalScroll,
         duration,
         easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
+        useNativeDriver: Platform.OS !== 'web',
       }).start(({ finished }) => {
         if (finished) {
           SoundManager.play('stop');
@@ -53,23 +58,23 @@ export const SlotReel: React.FC<SlotReelProps> = ({ targetIndex, isSpinning, ree
   }, [isSpinning, targetIndex]);
 
   return (
-    <View style={styles.reelContainer}>
-      <View style={styles.reelWindow}>
+    <View style={styles.reelContainer} accessible
+      accessibilityLabel={isSpinning ? `リール${reelIndex + 1}、回転中` : `リール${reelIndex + 1}、${SLOT_SYMBOLS[targetIndex].name}`}>
+      <View style={[styles.reelWindow, { width: reelWidth, height: symbolSize * VISIBLE_SYMBOLS }]}>
         <Animated.View
           style={[styles.strip, { transform: [{ translateY: scrollY }] }]}
         >
           {strip.map((symbolIndex, i) => (
-            <View key={i} style={styles.symbolCell}>
-              <Text style={styles.symbolEmoji}>
-                {SLOT_SYMBOLS[symbolIndex]?.emoji ?? '❓'}
-              </Text>
+            <View key={i} style={[styles.symbolCell, { width: reelWidth - 2, height: symbolSize }]}>
+              <ClassicSlotSymbol id={SLOT_SYMBOLS[symbolIndex].id} size={symbolSize * 0.78} />
             </View>
           ))}
         </Animated.View>
+        <LinearGradient pointerEvents="none" colors={['rgba(45,34,58,0.24)', 'rgba(247,243,250,0)', 'rgba(45,34,58,0.22)']}
+          locations={[0, 0.5, 1]} style={StyleSheet.absoluteFill} />
       </View>
 
-      {/* Payline highlight */}
-      <View style={styles.payline} pointerEvents="none" />
+      <View style={[styles.payline, { top: symbolSize * 1.5 }]} pointerEvents="none" />
     </View>
   );
 };
@@ -79,39 +84,24 @@ const styles = StyleSheet.create({
     position: 'relative',
   },
   reelWindow: {
-    width: SYMBOL_SIZE + 24,
-    height: WINDOW_HEIGHT,
     overflow: 'hidden',
-    backgroundColor: '#08081A',
-    borderRadius: 10,
-    borderWidth: 2,
-    borderColor: COLORS.goldDark,
+    backgroundColor: CABINET.paper,
+    borderRadius: 3,
+    borderWidth: 1,
+    borderColor: '#867B93',
   },
   strip: {
     flexDirection: 'column',
   },
   symbolCell: {
-    width: SYMBOL_SIZE + 20,
-    height: SYMBOL_SIZE,
     justifyContent: 'center',
     alignItems: 'center',
   },
-  symbolEmoji: {
-    fontSize: 44,
-  },
   payline: {
     position: 'absolute',
-    top: SYMBOL_SIZE - 2,
-    left: -3,
-    right: -3,
-    height: SYMBOL_SIZE + 4,
-    borderWidth: 2,
-    borderColor: COLORS.gold,
-    borderRadius: 8,
-    shadowColor: COLORS.gold,
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.8,
-    shadowRadius: 10,
-    elevation: 10,
+    left: 0,
+    right: 0,
+    height: 1,
+    backgroundColor: 'rgba(181,26,27,0.32)',
   },
 });

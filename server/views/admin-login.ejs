@@ -1,0 +1,12 @@
+<div class="login-wrap">
+  <a class="brand" href="/admin/login"><span class="pixel-heart" aria-hidden="true">♥</span>SpinForGood</a>
+  <h1>管理者ログイン</h1>
+  <section class="panel login-panel">
+    <form method="post" action="/admin/login" class="stack">
+      <input type="hidden" name="csrf" value="<%= csrf %>">
+      <label>メールアドレス<input type="email" name="email" maxlength="254" autocomplete="username" required></label>
+      <label>パスワード<input type="password" name="password" maxlength="128" autocomplete="current-password" required></label>
+      <button class="button primary wide">管理画面にログイン</button>
+    </form>
+  </section>
+</div>

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>SpinForGood · 管理画面</title>
+  <link rel="stylesheet" href="/admin.css">
+</head>
+<body class="<%= actor ? '' : 'login-page' %>">
+<% if (actor) { %>
+  <aside class="sidebar">
+    <a class="brand" href="/admin/users"><span class="pixel-heart" aria-hidden="true">♥</span>SpinForGood</a>
+    <div class="sidebar-label">管理メニュー</div>
+    <nav class="sidebar-nav" aria-label="管理メニュー">
+      <a class="nav-link <%= ['user-list', 'user-detail'].includes(view) ? 'active' : '' %>" href="/admin/users">ユーザー管理</a>
+      <a class="nav-link <%= view === 'activity-log' ? 'active' : '' %>" href="/admin/activity">操作履歴</a>
+      <a class="nav-link <%= view === 'admin-settings' ? 'active' : '' %>" href="/admin/account">管理者設定</a>
+    </nav>
+    <div class="sidebar-bottom">仮想コインのデモ環境</div>
+  </aside>
+<% } %>
+<div class="app-shell">
+  <% if (actor) { %>
+    <header class="topbar">
+      <span class="topbar-label">SpinForGood 管理コンソール</span>
+      <div class="admin-tools"><span class="admin-name"><%= actor.name %></span>
+        <form method="post" action="/admin/logout"><input type="hidden" name="csrf" value="<%= csrf %>"><button class="button text small">ログアウト</button></form>
+      </div>
+    </header>
+  <% } %>
+  <main class="main-content">
+    <% if (error) { %><div class="notice error" role="alert"><%= error %></div><% } %>
+    <% if (success) { %><div class="notice success" role="status"><%= success %></div><% } %>
+    <%- include(view) %>
+  </main>
+</div>
+</body>
+</html>

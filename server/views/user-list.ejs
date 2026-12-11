@@ -1,0 +1,34 @@
+<div class="page-heading"><div><h1>ユーザー管理</h1><p class="lead">ユーザーの検索、プレイデータの確認、アカウント設定ができます。</p></div></div>
+<section class="stats-grid" aria-label="全ユーザーの統計">
+  <% for (const [title, value, unit] of [['総ユーザー数', stats.total, '人'], ['累計スピン', stats.spins, '回'], ['累計寄付コイン', stats.donated, '枚'], ['利用停止中', stats.suspended, '人']]) { %>
+    <article class="stat-card"><div class="stat-label"><%= title %></div><div class="stat-value"><%= count(Number(value)) %><small><%= unit %></small></div></article>
+  <% } %>
+</section>
+<section class="panel users-panel">
+  <div class="panel-heading"><h2>ユーザー一覧 <span class="count-badge"><%= count(total) %></span></h2></div>
+  <form method="get" action="/admin/users" class="filters">
+    <label class="search-field">ユーザーを検索<input type="search" name="q" value="<%= filters.q %>" maxlength="100" placeholder="名前・メールアドレス・ID"></label>
+    <% for (const [name, title, options] of [
+      ['type', '種別', [['', 'すべての種別'], ['registered', '登録ユーザー'], ['guest', 'ゲスト'], ['admin', '管理者']]],
+      ['status', '利用状態', [['', 'すべての状態'], ['active', '利用中'], ['suspended', '停止中']]],
+      ['sort', '並び順', [['', '登録が新しい順'], ['coins', 'コインが多い順'], ['donated', '寄付が多い順'], ['spins', 'プレイが多い順']]]
+    ]) { %>
+      <label><%= title %><select name="<%= name %>">
+        <% for (const [value, caption] of options) { %><option value="<%= value %>" <%= filters[name] === value ? 'selected' : '' %>><%= caption %></option><% } %>
+      </select></label>
+    <% } %>
+    <button class="button primary">検索</button><a href="/admin/users" class="reset-link">クリア</a>
+  </form>
+  <div class="table-scroll"><table><thead><tr><th>ユーザー</th><th>種別 / 状態</th><th>所持コイン</th><th>寄付コイン</th><th>スピン</th><th>登録日</th><th>詳細</th></tr></thead><tbody>
+    <% for (const user of rows) { %>
+      <tr>
+        <td><a class="user-cell" href="/admin/users/<%= user.id %>"><span class="avatar"><%= Array.from(user.name)[0] %></span><span><strong><%= user.name %></strong><small><%= user.email ?? 'メール未登録' %> / #<%= user.id %></small></span></a></td>
+        <td><span class="badge <%= user.is_guest ? 'guest' : 'registered' %>"><%= user.is_admin ? '管理者' : user.is_guest ? 'ゲスト' : '登録済み' %></span> <span class="state <%= user.is_suspended ? 'suspended' : '' %>"><%= user.is_suspended ? '停止中' : '利用中' %></span></td>
+        <td><%= count(user.coins) %></td><td class="mint"><%= count(user.total_donated) %></td><td><%= count(user.total_spins) %></td>
+        <td class="date"><%= formatDate(user.created_at) %></td><td><a class="detail-link" href="/admin/users/<%= user.id %>" aria-label="<%= user.name %>の詳細">詳細 ↗</a></td>
+      </tr>
+    <% } %>
+    <% if (!rows.length) { %><tr><td class="empty-cell" colspan="7">条件に一致するユーザーがいません。</td></tr><% } %>
+  </tbody></table></div>
+  <%- include('pagination', { current: page, last: pages, url: '/admin/users?' + queryString + '&page=' }) %>
+</section>
