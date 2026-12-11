@@ -1,21 +1,11 @@
-// MapScreen: Donation projects and regional information
-
+import { Text } from '../components/AppText';
 import React, { useState } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  TouchableOpacity,
-  Dimensions,
-} from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { DONATION_PROJECTS, DonationProject } from '../services/mockData';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { ArcadeHeader, ArcadeScreen, CabinetDisplay, Eyebrow, SectionHeading, arcadeStyles } from '../components/ArcadeUI';
+import { ProjectCard } from '../components/ProjectCard';
 import { useGame } from '../context/GameContext';
-import { COLORS, GRADIENTS, SPACING, FONT_SIZES, BORDER_RADIUS, SHADOWS } from '../constants/theme';
-
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
+import { COLORS } from '../constants/theme';
+import { SoundManager } from '../services/soundManager';
 
 const REGIONS = ['すべて', 'アフリカ', 'アジア'] as const;
 
@@ -23,423 +13,54 @@ export const MapScreen: React.FC = () => {
   const game = useGame();
   const [selectedRegion, setSelectedRegion] = useState<string>('すべて');
   const [expandedProject, setExpandedProject] = useState<string | null>(null);
+  const filtered = game.projects.filter(item => selectedRegion === 'すべて' || item.region === selectedRegion);
+  const goal = game.projects.reduce((sum, item) => sum + item.goal, 0);
+  const current = game.projects.reduce((sum, item) => sum + item.current + (item.currentIncludesContribution ? 0 : game.donationsByProject[item.id] ?? 0), 0);
+  const progress = goal ? Math.round(current / goal * 100) : 0;
 
-  const filteredProjects = selectedRegion === 'すべて'
-    ? DONATION_PROJECTS
-    : DONATION_PROJECTS.filter(p => p.region === selectedRegion);
+  return <ArcadeScreen>
+    <ArcadeHeader coins={game.coins} />
+    <Eyebrow>CONNECTED BY A LITTLE GOOD</Eyebrow>
+    <Text style={arcadeStyles.title}>世界と、{ '\n' }つながる。</Text>
+    <Text style={[arcadeStyles.body, { marginTop: 16, marginBottom: 24 }]}>水も、学びも、緑も。{ '\n' }スピンの先にある、6つのストーリー。</Text>
+    <CabinetDisplay>
+      <View style={styles.summary}>
+        <Eyebrow color={COLORS.mint}>{game.backendEnabled ? 'WORLD IMPACT' : 'WORLD IMPACT / SAMPLE'}</Eyebrow>
+        <Text style={styles.total}>{current.toLocaleString()}<Text style={styles.unit}> COINS</Text></Text>
+        <View style={styles.track}><View style={[styles.fill, { width: `${Math.min(100, progress)}%` }]} /></View>
+        <View style={styles.summaryRow}><Text style={arcadeStyles.note}>目標 {goal.toLocaleString()} コイン</Text><Text style={styles.percent}>{progress}%</Text></View>
+        <View style={styles.contribution}><Text style={styles.contributionLabel}>あなたが届けたコイン</Text><Text style={styles.contributionValue}>{game.totalDonated.toLocaleString()}</Text></View>
+      </View>
+    </CabinetDisplay>
 
-  // Calculate total across all projects
-  const totalGoal = DONATION_PROJECTS.reduce((sum, p) => sum + p.goal, 0);
-  const totalCurrent = DONATION_PROJECTS.reduce((sum, p) => sum + p.current, 0);
-  const totalProgress = Math.round((totalCurrent / totalGoal) * 100);
-
-  return (
-    <LinearGradient colors={[...GRADIENTS.background]} style={styles.container}>
-      <SafeAreaView style={styles.safeArea} edges={['top']}>
-        <ScrollView
-          contentContainerStyle={styles.scrollContent}
-          showsVerticalScrollIndicator={false}
-        >
-          {/* Header */}
-          <View style={styles.header}>
-            <Text style={styles.title}>🌍 募金プロジェクト</Text>
-            <Text style={styles.subtitle}>世界各地の支援先を見てみよう</Text>
-          </View>
-
-          {/* Global Summary */}
-          <View style={styles.summaryCard}>
-            <LinearGradient
-              colors={['#1A3A2A', '#16142A']}
-              style={styles.summaryGradient}
-            >
-              <View style={styles.summaryHeader}>
-                <Text style={styles.summaryTitle}>🌐 世界の募金状況</Text>
-                <Text style={styles.summaryPercent}>{totalProgress}%</Text>
-              </View>
-
-              {/* Progress bar */}
-              <View style={styles.progressBarBg}>
-                <LinearGradient
-                  colors={[COLORS.success, COLORS.successDark]}
-                  style={[styles.progressBarFill, { width: `${totalProgress}%` as any }]}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 0 }}
-                />
-              </View>
-
-              <View style={styles.summaryStats}>
-                <View style={styles.summaryStatItem}>
-                  <Text style={styles.summaryStatValue}>
-                    {totalCurrent.toLocaleString()}
-                  </Text>
-                  <Text style={styles.summaryStatLabel}>現在の達成額</Text>
-                </View>
-                <View style={styles.summaryStatItem}>
-                  <Text style={styles.summaryStatValue}>
-                    {totalGoal.toLocaleString()}
-                  </Text>
-                  <Text style={styles.summaryStatLabel}>目標額</Text>
-                </View>
-                <View style={styles.summaryStatItem}>
-                  <Text style={[styles.summaryStatValue, { color: COLORS.gold }]}>
-                    {game.totalDonated.toLocaleString()}
-                  </Text>
-                  <Text style={styles.summaryStatLabel}>あなたの貢献</Text>
-                </View>
-              </View>
-            </LinearGradient>
-          </View>
-
-          {/* Region Filter */}
-          <View style={styles.regionFilter}>
-            {REGIONS.map(region => (
-              <TouchableOpacity
-                key={region}
-                style={[
-                  styles.regionButton,
-                  selectedRegion === region && styles.regionButtonActive,
-                ]}
-                onPress={() => setSelectedRegion(region)}
-                activeOpacity={0.7}
-              >
-                <Text style={[
-                  styles.regionText,
-                  selectedRegion === region && styles.regionTextActive,
-                ]}>
-                  {region === 'アフリカ' ? '🌍 ' : region === 'アジア' ? '🌏 ' : ''}
-                  {region}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-
-          {/* Project Cards */}
-          <View style={styles.projectList}>
-            {filteredProjects.map(project => {
-              const progress = Math.round((project.current / project.goal) * 100);
-              const isExpanded = expandedProject === project.id;
-
-              return (
-                <TouchableOpacity
-                  key={project.id}
-                  style={styles.projectCard}
-                  onPress={() => setExpandedProject(isExpanded ? null : project.id)}
-                  activeOpacity={0.85}
-                >
-                  {/* Card header */}
-                  <View style={styles.projectHeader}>
-                    <View style={styles.projectEmoji}>
-                      <Text style={styles.projectEmojiText}>{project.emoji}</Text>
-                    </View>
-                    <View style={styles.projectTitleArea}>
-                      <View style={styles.projectNameRow}>
-                        <Text style={styles.projectFlag}>{project.flag}</Text>
-                        <Text style={styles.projectCountry}>{project.country}</Text>
-                      </View>
-                      <Text style={styles.projectName}>{project.name}</Text>
-                    </View>
-                    <View style={styles.projectPercentBadge}>
-                      <Text style={styles.projectPercentText}>{progress}%</Text>
-                    </View>
-                  </View>
-
-                  {/* Progress bar */}
-                  <View style={styles.projectProgressBg}>
-                    <View
-                      style={[
-                        styles.projectProgressFill,
-                        {
-                          width: `${progress}%` as any,
-                          backgroundColor: progress >= 75
-                            ? COLORS.success
-                            : progress >= 50
-                            ? COLORS.warning
-                            : COLORS.casinoRedLight,
-                        },
-                      ]}
-                    />
-                  </View>
-
-                  {/* Amount info */}
-                  <View style={styles.projectAmounts}>
-                    <Text style={styles.projectCurrent}>
-                      {project.current.toLocaleString()} コイン
-                    </Text>
-                    <Text style={styles.projectGoal}>
-                      / {project.goal.toLocaleString()} コイン
-                    </Text>
-                  </View>
-
-                  {/* Expanded description */}
-                  {isExpanded && (
-                    <View style={styles.projectDescription}>
-                      <Text style={styles.projectDescText}>
-                        {project.description}
-                      </Text>
-                      <View style={styles.projectRegionBadge}>
-                        <Text style={styles.projectRegionText}>
-                          {project.region}
-                        </Text>
-                      </View>
-                    </View>
-                  )}
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-
-          {/* Info Note */}
-          <View style={styles.infoNote}>
-            <Text style={styles.infoNoteText}>
-              💡 スロットで獲得したコインの10%が自動的に{'\n'}
-              これらのプロジェクトに寄付されます
-            </Text>
-          </View>
-        </ScrollView>
-      </SafeAreaView>
-    </LinearGradient>
-  );
+    <SectionHeading index="03" title="支援プロジェクト" aside={`${filtered.length} PROJECTS`} />
+    <View style={styles.filters}>
+      {REGIONS.map(region => <Pressable key={region} accessibilityRole="button" accessibilityState={{ selected: selectedRegion === region }}
+        onPress={() => { SoundManager.play('tap'); setSelectedRegion(region); }}
+        style={({ pressed }) => [styles.filter, selectedRegion === region && styles.filterActive, pressed && { opacity: 0.7 }]}>
+        <Text style={[styles.filterText, selectedRegion === region && { color: COLORS.display }]}>{region}</Text>
+      </Pressable>)}
+    </View>
+    <View style={styles.list}>{filtered.map(project => <ProjectCard key={project.id} project={project} contribution={game.donationsByProject[project.id] ?? 0}
+      mode="browse" expanded={expandedProject === project.id} onPress={() => { SoundManager.play('tap'); setExpandedProject(expandedProject === project.id ? null : project.id); }} />)}</View>
+    <Text style={[arcadeStyles.note, { marginTop: 24 }]}>プロジェクト情報・初期達成額はサンプルです。{game.backendEnabled ? '全プレイヤーの貢献を加算しています。' : 'あなたの貢献を加算して表示しています。'}当選額の15〜75%を寄付相当額として計算し、実際の送金は行いません。</Text>
+  </ArcadeScreen>;
 };
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
-  safeArea: { flex: 1 },
-  scrollContent: { paddingBottom: 32 },
-
-  // Header
-  header: {
-    alignItems: 'center',
-    paddingTop: 12,
-    paddingBottom: 12,
-  },
-  title: {
-    fontSize: FONT_SIZES.xxl,
-    fontWeight: '900',
-    color: COLORS.gold,
-    letterSpacing: 2,
-  },
-  subtitle: {
-    fontSize: FONT_SIZES.md,
-    color: COLORS.textSecondary,
-    marginTop: 4,
-  },
-
-  // Summary
-  summaryCard: {
-    marginHorizontal: SPACING.md,
-    borderRadius: BORDER_RADIUS.lg,
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: COLORS.success,
-    ...SHADOWS.dark,
-  },
-  summaryGradient: {
-    padding: SPACING.md,
-  },
-  summaryHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 12,
-  },
-  summaryTitle: {
-    fontSize: FONT_SIZES.lg,
-    fontWeight: '800',
-    color: COLORS.white,
-  },
-  summaryPercent: {
-    fontSize: FONT_SIZES.xl,
-    fontWeight: '900',
-    color: COLORS.success,
-  },
-  progressBarBg: {
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: COLORS.surfaceHighlight,
-    overflow: 'hidden',
-    marginBottom: 16,
-  },
-  progressBarFill: {
-    height: '100%',
-    borderRadius: 5,
-  },
-  summaryStats: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-  },
-  summaryStatItem: {
-    alignItems: 'center',
-    flex: 1,
-  },
-  summaryStatValue: {
-    fontSize: FONT_SIZES.md,
-    fontWeight: '800',
-    color: COLORS.success,
-  },
-  summaryStatLabel: {
-    fontSize: FONT_SIZES.xs,
-    color: COLORS.textMuted,
-    marginTop: 2,
-  },
-
-  // Region Filter
-  regionFilter: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    gap: 10,
-    marginVertical: 16,
-    paddingHorizontal: SPACING.md,
-  },
-  regionButton: {
-    paddingHorizontal: 18,
-    paddingVertical: 8,
-    borderRadius: BORDER_RADIUS.round,
-    backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.cardBorder,
-  },
-  regionButtonActive: {
-    backgroundColor: COLORS.surfaceLight,
-    borderColor: COLORS.gold,
-    ...SHADOWS.goldSubtle,
-  },
-  regionText: {
-    fontSize: FONT_SIZES.md,
-    color: COLORS.textMuted,
-    fontWeight: '600',
-  },
-  regionTextActive: {
-    color: COLORS.gold,
-  },
-
-  // Project Cards
-  projectList: {
-    paddingHorizontal: SPACING.md,
-    gap: 12,
-  },
-  projectCard: {
-    backgroundColor: COLORS.surface,
-    borderRadius: BORDER_RADIUS.lg,
-    padding: SPACING.md,
-    borderWidth: 1,
-    borderColor: COLORS.cardBorder,
-    ...SHADOWS.dark,
-  },
-  projectHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 12,
-  },
-  projectEmoji: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: COLORS.surfaceHighlight,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 12,
-  },
-  projectEmojiText: {
-    fontSize: 24,
-  },
-  projectTitleArea: {
-    flex: 1,
-  },
-  projectNameRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginBottom: 2,
-  },
-  projectFlag: {
-    fontSize: 16,
-  },
-  projectCountry: {
-    fontSize: FONT_SIZES.sm,
-    color: COLORS.textMuted,
-    fontWeight: '600',
-  },
-  projectName: {
-    fontSize: FONT_SIZES.md,
-    fontWeight: '700',
-    color: COLORS.textPrimary,
-  },
-  projectPercentBadge: {
-    backgroundColor: COLORS.surfaceHighlight,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: BORDER_RADIUS.round,
-  },
-  projectPercentText: {
-    fontSize: FONT_SIZES.sm,
-    fontWeight: '800',
-    color: COLORS.gold,
-  },
-  projectProgressBg: {
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: COLORS.surfaceHighlight,
-    overflow: 'hidden',
-    marginBottom: 8,
-  },
-  projectProgressFill: {
-    height: '100%',
-    borderRadius: 3,
-  },
-  projectAmounts: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-  },
-  projectCurrent: {
-    fontSize: FONT_SIZES.md,
-    fontWeight: '700',
-    color: COLORS.textPrimary,
-  },
-  projectGoal: {
-    fontSize: FONT_SIZES.sm,
-    color: COLORS.textMuted,
-    marginLeft: 4,
-  },
-  projectDescription: {
-    marginTop: 12,
-    paddingTop: 12,
-    borderTopWidth: 1,
-    borderTopColor: COLORS.divider,
-  },
-  projectDescText: {
-    fontSize: FONT_SIZES.md,
-    color: COLORS.textSecondary,
-    lineHeight: 22,
-  },
-  projectRegionBadge: {
-    alignSelf: 'flex-start',
-    backgroundColor: COLORS.surfaceHighlight,
-    paddingHorizontal: 12,
-    paddingVertical: 4,
-    borderRadius: BORDER_RADIUS.round,
-    marginTop: 10,
-  },
-  projectRegionText: {
-    fontSize: FONT_SIZES.xs,
-    color: COLORS.textMuted,
-    fontWeight: '700',
-  },
-
-  // Info Note
-  infoNote: {
-    marginTop: 24,
-    marginHorizontal: SPACING.md,
-    backgroundColor: COLORS.surface,
-    borderRadius: BORDER_RADIUS.md,
-    padding: SPACING.md,
-    borderWidth: 1,
-    borderColor: COLORS.goldDark,
-    borderLeftWidth: 4,
-  },
-  infoNoteText: {
-    fontSize: FONT_SIZES.sm,
-    color: COLORS.textSecondary,
-    lineHeight: 20,
-    textAlign: 'center',
-  },
+  summary: { padding: 20 },
+  total: { fontSize: 32, fontWeight: '700', color: COLORS.mint, fontVariant: ['tabular-nums'], letterSpacing: -1 },
+  unit: { fontSize: 10, letterSpacing: 1, color: COLORS.textMuted },
+  track: { marginTop: 24, height: 6, backgroundColor: COLORS.surface, borderRadius: 3, overflow: 'hidden' },
+  fill: { height: '100%', backgroundColor: COLORS.mint },
+  summaryRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 10 },
+  percent: { color: COLORS.mint, fontWeight: '700', fontSize: 13 },
+  contribution: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 20, paddingTop: 16, borderTopWidth: 1, borderTopColor: COLORS.divider },
+  contributionLabel: { fontSize: 12, color: COLORS.textSecondary },
+  contributionValue: { fontSize: 20, fontWeight: '700', color: COLORS.yellow, fontVariant: ['tabular-nums'] },
+  filters: { flexDirection: 'row', gap: 8, marginBottom: 20 },
+  filter: { flex: 1, minHeight: 44, borderRadius: 8, borderWidth: 1, borderColor: COLORS.cardBorder, backgroundColor: COLORS.surface, alignItems: 'center', justifyContent: 'center' },
+  filterActive: { backgroundColor: COLORS.mint, borderColor: COLORS.mint },
+  filterText: { color: COLORS.textSecondary, fontSize: 12, fontWeight: '700' },
+  list: { gap: 16 },
 });

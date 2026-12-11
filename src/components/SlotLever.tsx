@@ -1,13 +1,17 @@
-import React, { useRef } from 'react';
-import { View, Text, Animated, PanResponder, StyleSheet } from 'react-native';
-import { COLORS, SHADOWS } from '../constants/theme';
+import { Text } from './AppText';
+import React, { useEffect, useRef } from 'react';
+import { Animated, PanResponder, Platform, StyleSheet, View, type ViewStyle } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { COLORS } from '../constants/theme';
+import { CHROME } from '../constants/cabinetTheme';
 import { SoundManager } from '../services/soundManager';
+import { useReducedMotion } from './ArcadeUI';
 
-const LEVER_TOTAL_HEIGHT = 240;
-const TRACK_HEIGHT = 180;
-const KNOB_SIZE = 48;
-const PULL_THRESHOLD = 90;
-const MAX_PULL = 140;
+const PULL_THRESHOLD = 44;
+const MAX_PULL = 80;
+const NATIVE_DRIVER = Platform.OS !== 'web';
+// Browsers decide whether to pan at touch-down, before scrollEnabled updates.
+const touchStyle: ViewStyle & { touchAction?: string } = Platform.OS === 'web' ? { touchAction: 'none' } : {};
 
 interface SlotLeverProps {
   onPull: () => void;
@@ -17,323 +21,101 @@ interface SlotLeverProps {
 }
 
 export const SlotLever: React.FC<SlotLeverProps> = ({ onPull, disabled, onDragStart, onDragEnd }) => {
-  // Use refs so PanResponder always sees latest values
-  const disabledRef = useRef(disabled);
-  disabledRef.current = disabled;
-  const onPullRef = useRef(onPull);
-  onPullRef.current = onPull;
-  const onDragStartRef = useRef(onDragStart);
-  onDragStartRef.current = onDragStart;
-  const onDragEndRef = useRef(onDragEnd);
-  onDragEndRef.current = onDragEnd;
-
+  const latest = useRef({ onPull, disabled, onDragStart, onDragEnd });
+  latest.current = { onPull, disabled, onDragStart, onDragEnd };
+  const reduced = useReducedMotion();
+  const reducedRef = useRef(reduced);
+  reducedRef.current = reduced;
   const pullY = useRef(new Animated.Value(0)).current;
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const triggered = useRef(false);
+  const dragging = useRef(false);
+  const beginDrag = () => {
+    if (latest.current.disabled || dragging.current) return;
+    dragging.current = true;
+    latest.current.onDragStart?.();
+  };
+  const endDrag = () => {
+    if (!dragging.current) return;
+    dragging.current = false;
+    latest.current.onDragEnd?.();
+  };
+  useEffect(() => () => { clearTimeout(timer.current); pullY.stopAnimation(); endDrag(); }, [pullY]);
 
-  const panResponder = useRef(
-    PanResponder.create({
-      onStartShouldSetPanResponder: () => !disabledRef.current,
-      onMoveShouldSetPanResponder: (_, gs) =>
-        !disabledRef.current && Math.abs(gs.dy) > 5,
-      onPanResponderGrant: () => {
-        triggered.current = false;
-        if (onDragStartRef.current) onDragStartRef.current();
-      },
-      onPanResponderMove: (_, gestureState) => {
-        // Only allow downward movement, clamped to MAX_PULL
-        const dy = Math.max(0, Math.min(gestureState.dy, MAX_PULL));
-        pullY.setValue(dy);
-      },
-      onPanResponderRelease: (_, gestureState) => {
-        if (onDragEndRef.current) onDragEndRef.current();
-        if (gestureState.dy >= PULL_THRESHOLD && !disabledRef.current && !triggered.current) {
-          triggered.current = true;
-          SoundManager.play('lever');
+  const returnLever = () => {
+    if (reducedRef.current) { pullY.setValue(0); return; }
+    Animated.spring(pullY, { toValue: 0, friction: 6, tension: 85, useNativeDriver: NATIVE_DRIVER }).start();
+  };
+  const panResponder = useRef(PanResponder.create({
+    onStartShouldSetPanResponderCapture: () => !latest.current.disabled,
+    onStartShouldSetPanResponder: () => !latest.current.disabled,
+    onMoveShouldSetPanResponder: (_, gesture) => !latest.current.disabled && Math.abs(gesture.dy) > 4,
+    onPanResponderGrant: () => { triggered.current = false; pullY.stopAnimation(); beginDrag(); },
+    onPanResponderMove: (_, gesture) => { pullY.setValue(Math.max(0, Math.min(gesture.dy, MAX_PULL))); },
+    onPanResponderRelease: (_, gesture) => {
+      endDrag();
+      if (gesture.dy < PULL_THRESHOLD || latest.current.disabled || triggered.current) { returnLever(); return; }
+      triggered.current = true;
+      SoundManager.play('lever');
+      clearTimeout(timer.current);
+      if (reducedRef.current) {
+        pullY.setValue(0);
+        latest.current.onPull();
+        return;
+      }
+      Animated.sequence([
+        Animated.timing(pullY, { toValue: MAX_PULL, duration: 70, useNativeDriver: NATIVE_DRIVER }),
+        Animated.delay(90),
+        Animated.spring(pullY, { toValue: 0, friction: 5, tension: 80, useNativeDriver: NATIVE_DRIVER }),
+      ]).start();
+      timer.current = setTimeout(() => { if (!latest.current.disabled) latest.current.onPull(); }, 90);
+    },
+    // Keep the gesture on the lever if an ancestor tries to start scrolling.
+    onPanResponderTerminationRequest: () => false,
+    onShouldBlockNativeResponder: () => true,
+    onPanResponderTerminate: () => { endDrag(); returnLever(); },
+  })).current;
 
-          // Snap to max, brief pause, then spring back (mechanical feel)
-          Animated.sequence([
-            Animated.timing(pullY, {
-              toValue: MAX_PULL,
-              duration: 80,
-              useNativeDriver: true,
-            }),
-            Animated.delay(120),
-            Animated.spring(pullY, {
-              toValue: 0,
-              friction: 5,
-              tension: 80,
-              useNativeDriver: true,
-            }),
-          ]).start();
+  const rodShift = pullY.interpolate({ inputRange: [0, MAX_PULL], outputRange: [0, MAX_PULL / 2] });
+  const rodScale = pullY.interpolate({ inputRange: [0, MAX_PULL], outputRange: [1, (120 - MAX_PULL) / 120] });
+  const glow = pullY.interpolate({ inputRange: [0, PULL_THRESHOLD, MAX_PULL], outputRange: [0, 0.7, 1], extrapolate: 'clamp' });
 
-          // Fire spin after the snap
-          setTimeout(() => {
-            onPullRef.current();
-          }, 100);
-        } else {
-          // Didn't pull far enough — spring back
-          Animated.spring(pullY, {
-            toValue: 0,
-            friction: 6,
-            tension: 100,
-            useNativeDriver: true,
-          }).start();
-        }
-      },
-      onPanResponderTerminate: () => {
-        if (onDragEndRef.current) onDragEndRef.current();
-        Animated.spring(pullY, {
-          toValue: 0,
-          friction: 6,
-          tension: 100,
-          useNativeDriver: true,
-        }).start();
-      },
-    }),
-  ).current;
-
-  // Visual feedback: knob glows gold when past threshold
-  const knobGlow = pullY.interpolate({
-    inputRange: [0, PULL_THRESHOLD - 20, PULL_THRESHOLD, MAX_PULL],
-    outputRange: [0, 0, 1, 1],
-    extrapolate: 'clamp',
-  });
-
-  const knobBorderColor = pullY.interpolate({
-    inputRange: [0, PULL_THRESHOLD],
-    outputRange: [COLORS.casinoRedDark, COLORS.gold],
-    extrapolate: 'clamp',
-  });
-
-  const armStretch = pullY.interpolate({
-    inputRange: [0, MAX_PULL],
-    outputRange: [0, MAX_PULL],
-    extrapolate: 'clamp',
-  });
-
-  return (
-    <View style={[styles.leverContainer, disabled && styles.leverDisabled]}>
-      {/* Mounting bracket at top */}
-      <View style={styles.mountBracket}>
-        <View style={styles.mountScrew} />
-      </View>
-
-      {/* Track / rail */}
-      <View style={styles.track}>
-        <View style={styles.trackInner} />
-
-        {/* Track markers */}
-        <View style={[styles.trackMarker, { top: '20%' }]} />
-        <View style={[styles.trackMarker, { top: '40%' }]} />
-        <View style={[styles.trackMarker, { top: '60%' }]} />
-        <View style={[styles.trackMarker, styles.trackMarkerActive, { top: '75%' }]} />
-      </View>
-
-      {/* Lever arm (stretches with pull) */}
-      <Animated.View
-        style={[
-          styles.arm,
-          { transform: [{ translateY: armStretch }] },
-        ]}
-      >
-        {/* Connecting rod */}
-        <View style={styles.rod} />
-
-        {/* Knob / handle ball */}
-        <Animated.View
-          style={[
-            styles.knob,
-            {
-              borderColor: knobBorderColor,
-              shadowOpacity: knobGlow,
-            },
-          ]}
-          {...panResponder.panHandlers}
-        >
-          <View style={styles.knobInner}>
-            <View style={styles.knobHighlight} />
-          </View>
-          {!disabled && (
-            <Text style={styles.pullHint}>↓</Text>
-          )}
-        </Animated.View>
-      </Animated.View>
-
-      {/* Base plate */}
-      <View style={styles.basePlate}>
-        <View style={styles.baseInner} />
-      </View>
-
-      {/* Label */}
-      {!disabled && (
-        <Text style={styles.pullLabel}>PULL</Text>
-      )}
-      {disabled && (
-        <Text style={styles.spinningLabel}>...</Text>
-      )}
-    </View>
-  );
+  return <View style={[styles.container, disabled && { opacity: 0.65 }]}>
+    <View style={styles.mountArm} />
+    <LinearGradient colors={[...CHROME]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.pivotFrame}>
+      <View style={styles.pivot}><View style={styles.pivotScrew} /></View>
+    </LinearGradient>
+    <Animated.View pointerEvents="none" style={[styles.rod, { transform: [{ translateY: rodShift }, { scaleY: rodScale }] }]}>
+      <LinearGradient colors={['#3C3446', '#93889F', '#E7E1ED', '#554A61']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
+    </Animated.View>
+    <Animated.View style={[styles.handleTarget, touchStyle, { transform: [{ translateY: pullY }] }]}
+      accessible accessibilityRole="button" accessibilityLabel="レバーを引いてスピン" accessibilityState={{ disabled }}
+      accessibilityActions={[{ name: 'activate', label: 'スピンする' }]}
+      onAccessibilityAction={event => { if (event.nativeEvent.actionName === 'activate' && !latest.current.disabled) latest.current.onPull(); }}
+      onTouchStart={beginDrag}
+      onTouchEnd={event => { if (event.nativeEvent.touches.length === 0) endDrag(); }}
+      onTouchCancel={() => { endDrag(); returnLever(); }}
+      {...panResponder.panHandlers}>
+      <Animated.View pointerEvents="none" style={[styles.knobGlow, { opacity: glow }]} />
+      <LinearGradient colors={['#FF6C55', '#ED292B', '#BB101C', '#720B14']} start={{ x: 0.15, y: 0 }} end={{ x: 0.8, y: 1 }} style={styles.knob}>
+        <View style={styles.reflection} /><View style={styles.reflectionSmall} />
+      </LinearGradient>
+    </Animated.View>
+    <Text style={styles.label}>{disabled ? 'WAIT' : 'PULL ↓'}</Text>
+  </View>;
 };
 
 const styles = StyleSheet.create({
-  leverContainer: {
-    alignItems: 'center',
-    width: 56,
-    height: LEVER_TOTAL_HEIGHT,
-    justifyContent: 'flex-start',
-  },
-  leverDisabled: {
-    opacity: 0.6,
-  },
-
-  // Mount bracket
-  mountBracket: {
-    width: 36,
-    height: 16,
-    backgroundColor: COLORS.goldDark,
-    borderTopLeftRadius: 6,
-    borderTopRightRadius: 6,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: COLORS.gold,
-    borderBottomWidth: 0,
-  },
-  mountScrew: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: COLORS.surfaceLight,
-    borderWidth: 1,
-    borderColor: COLORS.goldMuted,
-  },
-
-  // Track
-  track: {
-    width: 20,
-    height: TRACK_HEIGHT,
-    backgroundColor: '#2A2745',
-    borderRadius: 4,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: COLORS.goldDark,
-    position: 'relative',
-    zIndex: 0,
-  },
-  trackInner: {
-    width: 6,
-    height: '100%',
-    backgroundColor: '#1A1730',
-    borderRadius: 3,
-  },
-  trackMarker: {
-    position: 'absolute',
-    left: 2,
-    right: 2,
-    height: 2,
-    backgroundColor: COLORS.surfaceHighlight,
-    borderRadius: 1,
-  },
-  trackMarkerActive: {
-    backgroundColor: COLORS.casinoRed,
-    height: 3,
-    shadowColor: COLORS.casinoRed,
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.8,
-    shadowRadius: 4,
-    elevation: 4,
-  },
-
-  // Arm (moves with pull)
-  arm: {
-    position: 'absolute',
-    top: 10,
-    alignItems: 'center',
-    zIndex: 10,
-  },
-  rod: {
-    width: 8,
-    height: 20,
-    backgroundColor: '#888',
-    borderRadius: 2,
-    borderWidth: 1,
-    borderColor: '#999',
-  },
-
-  // Knob / handle
-  knob: {
-    width: KNOB_SIZE,
-    height: KNOB_SIZE,
-    borderRadius: KNOB_SIZE / 2,
-    backgroundColor: COLORS.casinoRed,
-    borderWidth: 3,
-    justifyContent: 'center',
-    alignItems: 'center',
-    shadowColor: COLORS.gold,
-    shadowOffset: { width: 0, height: 0 },
-    shadowRadius: 12,
-    elevation: 10,
-  },
-  knobInner: {
-    width: KNOB_SIZE - 16,
-    height: KNOB_SIZE - 16,
-    borderRadius: (KNOB_SIZE - 16) / 2,
-    backgroundColor: COLORS.casinoRedLight,
-    overflow: 'hidden',
-  },
-  knobHighlight: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: 'rgba(255,255,255,0.35)',
-    marginTop: 3,
-    marginLeft: 4,
-  },
-  pullHint: {
-    position: 'absolute',
-    bottom: -18,
-    fontSize: 14,
-    color: COLORS.gold,
-    fontWeight: '800',
-  },
-
-  // Base plate
-  basePlate: {
-    position: 'absolute',
-    bottom: 24,
-    width: 36,
-    height: 14,
-    backgroundColor: COLORS.goldDark,
-    borderBottomLeftRadius: 6,
-    borderBottomRightRadius: 6,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: COLORS.gold,
-    borderTopWidth: 0,
-  },
-  baseInner: {
-    width: 20,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: COLORS.goldMuted,
-  },
-
-  // Labels
-  pullLabel: {
-    position: 'absolute',
-    bottom: 2,
-    fontSize: 10,
-    fontWeight: '800',
-    color: COLORS.goldMuted,
-    letterSpacing: 2,
-  },
-  spinningLabel: {
-    position: 'absolute',
-    bottom: 2,
-    fontSize: 10,
-    fontWeight: '800',
-    color: COLORS.textMuted,
-    letterSpacing: 2,
-  },
+  container: { width: 62, height: 196, alignItems: 'center' },
+  mountArm: { position: 'absolute', top: 148, left: -6, height: 14, width: 37, borderTopWidth: 2, borderBottomWidth: 2, borderColor: '#A79BB4', backgroundColor: '#494052' },
+  pivotFrame: { position: 'absolute', top: 143, left: 14, width: 34, height: 34, padding: 4, borderRadius: 17, borderWidth: 1, borderColor: '#60536E' },
+  pivot: { flex: 1, borderRadius: 13, backgroundColor: COLORS.surfaceHighlight, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#9283A1' },
+  pivotScrew: { height: 8, width: 8, borderRadius: 4, backgroundColor: '#ADA2B8', borderWidth: 1, borderColor: '#60536E' },
+  rod: { position: 'absolute', top: 40, left: 26, height: 120, width: 10, borderWidth: 1, borderColor: '#51445E', borderRadius: 4, overflow: 'hidden' },
+  handleTarget: { position: 'absolute', top: 0, left: 0, width: 62, height: 62, alignItems: 'center', justifyContent: 'center' },
+  knob: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, borderColor: '#690B14', shadowColor: '#000', shadowOpacity: 0.5, shadowOffset: { width: 2, height: 4 }, shadowRadius: 5, elevation: 4, overflow: 'hidden' },
+  knobGlow: { position: 'absolute', width: 48, height: 48, borderRadius: 24, backgroundColor: 'rgba(255,58,52,0.2)', shadowColor: '#FF4D46', shadowOpacity: 0.6, shadowRadius: 12, shadowOffset: { width: 0, height: 0 } },
+  reflection: { position: 'absolute', top: 5, left: 7, width: 14, height: 9, borderRadius: 8, backgroundColor: 'rgba(255,255,255,0.72)', transform: [{ rotate: '-32deg' }] },
+  reflectionSmall: { position: 'absolute', top: 14, left: 6, width: 4, height: 5, borderRadius: 3, backgroundColor: 'rgba(255,235,215,0.4)' },
+  label: { position: 'absolute', top: 183, color: COLORS.textSecondary, fontSize: 8, letterSpacing: 1, fontWeight: '700' },
 });

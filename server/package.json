@@ -1,0 +1,33 @@
+{
+  "name": "spinforgood-server",
+  "private": true,
+  "version": "1.0.0",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/main.js",
+    "db:setup": "node dist/server-cli.js migrate",
+    "db:import": "node dist/server-cli.js import",
+    "admin": "node dist/server-cli.js admin",
+    "admin:reset": "node dist/server-cli.js reset",
+    "test": "npm run build && node --test test/*.test.cjs"
+  },
+  "dependencies": {
+    "@nestjs/common": "^11",
+    "@nestjs/core": "^11",
+    "@nestjs/platform-express": "^11",
+    "@nestjs/typeorm": "^11",
+    "bcryptjs": "^3",
+    "dotenv": "^17",
+    "ejs": "^3.1.10",
+    "mysql2": "^3",
+    "reflect-metadata": "^0.2",
+    "rxjs": "^7",
+    "typeorm": "^1.1.4"
+  },
+  "devDependencies": {
+    "@types/express": "^5",
+    "@types/node": "^22",
+    "typescript": "~5.9.3"
+  }
+}

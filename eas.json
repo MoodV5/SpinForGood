@@ -1,0 +1,23 @@
+{
+  "cli": {
+    "appVersionSource": "local"
+  },
+  "build": {
+    "sideload": {
+      "distribution": "internal",
+      "ios": {
+        "simulator": false,
+        "withoutCredentials": true,
+        "buildConfiguration": "Release",
+        "config": "ios-unsigned.yml"
+      }
+    },
+    "preview": {
+      "distribution": "internal",
+      "ios": {
+        "simulator": false,
+        "buildConfiguration": "Release"
+      }
+    }
+  }
+}

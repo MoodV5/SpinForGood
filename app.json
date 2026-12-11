@@ -6,26 +6,23 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
-    "newArchEnabled": true,
-    "splash": {
-      "image": "./assets/splash-icon.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#0A0A1A"
-    },
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.spinforgood.app",
       "infoPlist": {
-        "NSLocationWhenInUseUsageDescription": "位置情報を使って近くの募金プロジェクトを表示します"
+        "NSLocationWhenInUseUsageDescription": "位置情報を使って近くの募金プロジェクトを表示します",
+        "ITSAppUsesNonExemptEncryption": false
       }
     },
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#0A0A1A"
+        "backgroundColor": "#171226"
       },
-      "edgeToEdgeEnabled": true,
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "permissions": [
+        "android.permission.MODIFY_AUDIO_SETTINGS"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -36,8 +33,30 @@
       }
     },
     "runtimeVersion": {
-      "policy": "appVersion"
+      "policy": "fingerprint"
     },
+    "plugins": [
+      [
+        "expo-audio",
+        {
+          "microphonePermission": false,
+          "recordAudioAndroid": false,
+          "enableBackgroundPlayback": false
+        }
+      ],
+      "expo-font",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "resizeMode": "contain",
+          "backgroundColor": "#171226"
+        }
+      ],
+      "expo-asset",
+      "expo-status-bar",
+      "expo-secure-store"
+    ],
     "updates": {
       "url": "https://u.expo.dev/6856c500-5a87-43b8-9d6a-f3c1c913579f"
     }

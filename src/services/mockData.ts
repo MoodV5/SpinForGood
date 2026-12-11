@@ -1,6 +1,7 @@
 // Mock data for rankings, donation history, and projects
 
 export interface RankingEntry {
+  isYou?: boolean;
   rank: number;
   name: string;
   totalDonation: number;
@@ -51,6 +52,7 @@ export function generateMockDonationHistory(totalDonated: number): DonationHisto
 }
 
 export interface DonationProject {
+  currentIncludesContribution?: boolean;
   id: string;
   name: string;
   country: string;

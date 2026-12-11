@@ -1,17 +1,17 @@
 // Slot engine: probability-weighted random selection with luck-adjusted odds
 
-import { SLOT_SYMBOLS, SlotSymbol, STRIP_LENGTH } from '../constants/slotConfig';
+import { BET_OPTIONS, SLOT_SYMBOLS, SlotSymbol, STRIP_LENGTH } from '../constants/slotConfig';
 
 /**
  * Select a random symbol index using the given probability weights.
  */
-function getRandomSymbolIndex(weights: number[]): number {
+function getRandomSymbolIndex(weights: number[], randomNumber: () => number): number {
   const totalWeight = weights.reduce((sum, w) => sum + w, 0);
-  let random = Math.random() * totalWeight;
+  let random = randomNumber() * totalWeight;
 
   for (let i = 0; i < weights.length; i++) {
     random -= weights[i];
-    if (random <= 0) return i;
+    if (random < 0) return i;
   }
   return weights.length - 1;
 }
@@ -32,14 +32,21 @@ export interface SpinResult {
  * @param bet - coins wagered
  * @param selfReturnRate - fraction of winnings returned to user (0.0–1.0)
  */
-export function spin(bet: number, selfReturnRate: number): SpinResult {
+export function getWinProbability(selfReturnRate: number): number {
+  return (1 - selfReturnRate) * 0.8 + 0.1;
+}
+
+export function spin(bet: number, selfReturnRate: number, randomNumber = Math.random): SpinResult {
+  if (!BET_OPTIONS.includes(bet) || !Number.isFinite(selfReturnRate) || selfReturnRate < 0 || selfReturnRate > 1) {
+    throw new Error('Invalid spin parameters');
+  }
   const luckModifier = 1 - selfReturnRate; // 0.15 to 0.75
 
   // Calculate outright win rates based on how generous the donation is
   // High donation (luck=0.75) -> ~70% win rate
   // Low donation (luck=0.15) -> ~22% win rate
-  const targetWinRate = luckModifier * 0.8 + 0.1;
-  const isWinRoll = Math.random() < targetWinRate;
+  const targetWinRate = getWinProbability(selfReturnRate);
+  const isWinRoll = randomNumber() < targetWinRate;
 
   const weights = SLOT_SYMBOLS.map(s => s.probability);
   let reels: number[] = [];
@@ -48,28 +55,25 @@ export function spin(bet: number, selfReturnRate: number): SpinResult {
     // Determine if it's a 3-of-a-kind (Jackpot) or 2-of-a-kind
     // High donation -> up to 30% of wins are jackpots. Low donation -> ~6% are jackpots.
     const chance3 = luckModifier * 0.4;
-    const is3ofAKind = Math.random() < chance3;
+    const is3ofAKind = randomNumber() < chance3;
 
     if (is3ofAKind) {
-      const s = getRandomSymbolIndex(weights);
+      const s = getRandomSymbolIndex(weights, randomNumber);
       reels = [s, s, s];
     } else {
-      const s1 = getRandomSymbolIndex(weights);
-      let s2 = getRandomSymbolIndex(weights);
-      while (s2 === s1) s2 = getRandomSymbolIndex(weights); // Ensure it's not a 3-of-a-kind
+      const s1 = getRandomSymbolIndex(weights, randomNumber);
+      const s2 = getRandomSymbolIndex(weights.map((weight, i) => i === s1 ? 0 : weight), randomNumber);
 
       // Place the odd symbol at a random position
-      const pos = Math.floor(Math.random() * 3);
+      const pos = Math.floor(randomNumber() * 3);
       reels = [s1, s1, s1];
       reels[pos] = s2;
     }
   } else {
     // Force a loss: 3 different symbols
-    const s1 = getRandomSymbolIndex(weights);
-    let s2 = getRandomSymbolIndex(weights);
-    while (s2 === s1) s2 = getRandomSymbolIndex(weights);
-    let s3 = getRandomSymbolIndex(weights);
-    while (s3 === s1 || s3 === s2) s3 = getRandomSymbolIndex(weights);
+    const s1 = getRandomSymbolIndex(weights, randomNumber);
+    const s2 = getRandomSymbolIndex(weights.map((weight, i) => i === s1 ? 0 : weight), randomNumber);
+    const s3 = getRandomSymbolIndex(weights.map((weight, i) => i === s1 || i === s2 ? 0 : weight), randomNumber);
     reels = [s1, s2, s3];
   }
 

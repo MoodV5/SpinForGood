@@ -1,0 +1,7 @@
+<% if (last > 1) { %>
+  <div class="table-footer"><nav class="pagination" aria-label="ページ移動">
+    <% if (current > 1) { %><a class="page-link" href="<%= url + (current - 1) %>">← 前へ</a><% } %>
+    <span><%= current %> / <%= last %></span>
+    <% if (current < last) { %><a class="page-link" href="<%= url + (current + 1) %>">次へ →</a><% } %>
+  </nav></div>
+<% } %>

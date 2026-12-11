@@ -1,0 +1,2 @@
+# Keep shell scripts executable by the macOS EAS builder after Windows checkouts.
+*.sh text eol=lf

@@ -1,0 +1,12 @@
+<div class="audit-list">
+  <% for (const row of audits) { %>
+    <article class="audit-item">
+      <div class="audit-top"><strong><%= labels[row.action] || row.action %></strong><time><%= formatDate(row.created_at) %></time></div>
+      <p><% if (row.subject) { %><a class="detail-link" href="/admin/users/<%= row.user_id %>"><%= row.subject %> / #<%= row.user_id %></a><% } else { %>削除済みユーザー #<%= row.user_id %><% } %></p>
+      <p><%= row.reason %></p>
+      <span class="muted small-copy">担当 <%= row.administrator %></span>
+      <details><summary>変更内容を表示</summary><pre><%= JSON.stringify(row.details, null, 2) %></pre></details>
+    </article>
+  <% } %>
+  <% if (!audits.length) { %><p class="empty-cell">管理者による変更はまだありません。</p><% } %>
+</div>

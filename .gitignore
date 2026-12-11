@@ -32,6 +32,12 @@ yarn-error.*
 
 # local env files
 .env*.local
+.env
+
+# PHP backend dependencies and local data
+/backend/vendor/
+/backend/.env
+/backend/database/*.sqlite*
 
 # typescript
 *.tsbuildinfo
