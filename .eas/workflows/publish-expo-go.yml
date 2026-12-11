@@ -1,0 +1,16 @@
+name: Publish Expo Go preview
+
+on:
+  push:
+    branches: [local-backend]
+
+jobs:
+  publish:
+    type: update
+    environment: preview
+    env:
+      SPINFORGOOD_EXPO_GO_PREVIEW: '1'
+    params:
+      branch: expo-go-preview
+      platform: ios
+      message: SpinForGood Northflank preview
