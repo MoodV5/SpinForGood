@@ -24,8 +24,8 @@
       <tr>
         <td><a class="user-cell" href="/admin/users/<%= user.id %>"><span class="avatar"><%= Array.from(user.name)[0] %></span><span><strong><%= user.name %></strong><small><%= user.email ?? 'メール未登録' %> / #<%= user.id %></small></span></a></td>
         <td><span class="badge <%= user.is_guest ? 'guest' : 'registered' %>"><%= user.is_admin ? '管理者' : user.is_guest ? 'ゲスト' : '登録済み' %></span> <span class="state <%= user.is_suspended ? 'suspended' : '' %>"><%= user.is_suspended ? '停止中' : '利用中' %></span></td>
-        <td><%= count(user.coins) %></td><td class="mint"><%= count(user.total_donated) %></td><td><%= count(user.total_spins) %></td>
-        <td class="date"><%= formatDate(user.created_at) %></td><td><a class="detail-link" href="/admin/users/<%= user.id %>" aria-label="<%= user.name %>の詳細">詳細 ↗</a></td>
+        <td data-label="所持コイン"><%= count(user.coins) %></td><td class="donated" data-label="寄付コイン"><%= count(user.total_donated) %></td><td data-label="スピン"><%= count(user.total_spins) %></td>
+        <td class="date" data-label="登録日"><%= formatDate(user.created_at) %></td><td><a class="detail-link" href="/admin/users/<%= user.id %>" aria-label="<%= user.name %>の詳細">詳細 ↗</a></td>
       </tr>
     <% } %>
     <% if (!rows.length) { %><tr><td class="empty-cell" colspan="7">条件に一致するユーザーがいません。</td></tr><% } %>
