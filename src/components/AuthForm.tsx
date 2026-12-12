@@ -2,7 +2,7 @@ import React, { useRef, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { Text } from './AppText';
 import { ArcadeButton, arcadeStyles } from './ArcadeUI';
-import { COLORS, FONTS } from '../constants/theme';
+import { COLORS, FONTS, inset } from '../constants/theme';
 
 export interface AuthFields { name: string; email: string; password: string; confirmation: string }
 export function AuthForm({ mode, onSubmit, onBusyChange, disabled = false }: {
@@ -32,27 +32,27 @@ export function AuthForm({ mode, onSubmit, onBusyChange, disabled = false }: {
     {mode === 'register' && <View style={styles.field}>
       <Text style={styles.label}>表示名</Text>
       <TextInput accessibilityLabel="表示名" placeholder="あなたの名前" value={fields.name} onChangeText={value => update('name', value)}
-        maxLength={40} editable={!inactive} style={styles.input} placeholderTextColor={COLORS.textMuted} textContentType="nickname" />
+        maxLength={40} editable={!inactive} style={styles.input} placeholderTextColor={COLORS.muted} textContentType="nickname" />
     </View>}
     <View style={styles.field}>
       <Text style={styles.label}>メールアドレス</Text>
       <TextInput accessibilityLabel="メールアドレス" placeholder="you@example.com" value={fields.email} onChangeText={value => update('email', value)}
         autoCapitalize="none" autoCorrect={false} keyboardType="email-address" textContentType="emailAddress" autoComplete="email"
-        maxLength={254} editable={!inactive} style={styles.input} placeholderTextColor={COLORS.textMuted} />
+        maxLength={254} editable={!inactive} style={styles.input} placeholderTextColor={COLORS.muted} />
     </View>
     <View style={styles.field}>
       <Text style={styles.label}>パスワード{mode === 'register' ? '（10文字以上）' : ''}</Text>
       <TextInput accessibilityLabel="パスワード" placeholder={mode === 'register' ? '10文字以上で入力' : 'パスワードを入力'} value={fields.password}
         onChangeText={value => update('password', value)} secureTextEntry={!visible} autoCapitalize="none" autoCorrect={false}
         textContentType={mode === 'register' ? 'newPassword' : 'password'} autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
-        maxLength={128} editable={!inactive} style={styles.input} placeholderTextColor={COLORS.textMuted}
+        maxLength={128} editable={!inactive} style={styles.input} placeholderTextColor={COLORS.muted}
         onSubmitEditing={mode === 'login' ? submit : undefined} returnKeyType={mode === 'login' ? 'go' : 'next'} />
     </View>
     {mode === 'register' && <View style={styles.field}>
       <Text style={styles.label}>パスワードの確認</Text>
       <TextInput accessibilityLabel="パスワードの確認" placeholder="もう一度入力" value={fields.confirmation} onChangeText={value => update('confirmation', value)}
         secureTextEntry={!visible} autoCapitalize="none" autoCorrect={false} textContentType="newPassword" autoComplete="new-password"
-        maxLength={128} editable={!inactive} style={styles.input} placeholderTextColor={COLORS.textMuted} onSubmitEditing={submit} returnKeyType="go" />
+        maxLength={128} editable={!inactive} style={styles.input} placeholderTextColor={COLORS.muted} onSubmitEditing={submit} returnKeyType="go" />
     </View>}
     <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: visible, disabled: inactive }} disabled={inactive}
       onPress={() => setVisible(value => !value)} style={styles.reveal}>
@@ -65,11 +65,11 @@ export function AuthForm({ mode, onSubmit, onBusyChange, disabled = false }: {
 }
 
 const styles = StyleSheet.create({
-  form: { gap: 18 }, field: { gap: 8 },
-  label: { color: COLORS.textSecondary, fontSize: 12, fontWeight: '700' },
-  input: { minHeight: 52, padding: 14, backgroundColor: COLORS.display, borderColor: COLORS.cardBorder, borderWidth: 1, borderRadius: 8, color: COLORS.textPrimary, fontSize: 16, fontFamily: FONTS.ui },
+  form: { gap: 12 }, field: { gap: 8 },
+  label: { color: COLORS.indigo, fontSize: 12, fontWeight: '700' },
+  input: { ...inset, minHeight: 46, padding: 12, backgroundColor: COLORS.white, borderRadius: 2, color: COLORS.carbon, fontSize: 16, fontFamily: FONTS.ui },
   reveal: { minHeight: 44, flexDirection: 'row', gap: 10, alignItems: 'center' },
-  check: { width: 20, height: 20, borderWidth: 1, borderColor: COLORS.lavender, borderRadius: 4, alignItems: 'center', justifyContent: 'center' },
-  checked: { backgroundColor: COLORS.mint, borderColor: COLORS.mint }, checkText: { color: COLORS.display, fontSize: 14, fontWeight: '700' },
-  error: { color: COLORS.pink, lineHeight: 22, fontSize: 13 },
+  check: { width: 20, height: 20, borderWidth: 1, borderColor: COLORS.indigo, borderRadius: 4, alignItems: 'center', justifyContent: 'center' },
+  checked: { backgroundColor: COLORS.indigo, borderColor: COLORS.indigo }, checkText: { color: COLORS.white, fontSize: 14, fontWeight: '700' },
+  error: { borderLeftWidth: 2, borderLeftColor: COLORS.red, paddingLeft: 10, color: COLORS.carbon, lineHeight: 22, fontSize: 13 },
 });

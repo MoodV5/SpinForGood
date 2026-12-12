@@ -1,14 +1,13 @@
 import { Text } from './AppText';
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  AccessibilityInfo, Animated, Platform, Pressable, ScrollView, StyleSheet, View,
+  AccessibilityInfo, Animated, Image, Platform, Pressable, ScrollView, StyleSheet, View,
   type StyleProp, type ViewStyle,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
-import Svg, { Rect } from 'react-native-svg';
-import { COLORS, CONTENT_WIDTH, GRADIENTS, SHADOWS } from '../constants/theme';
+import Svg, { Rect, Path, Circle } from 'react-native-svg';
+import { COLORS, CONTENT_WIDTH, raised, inset } from '../constants/theme';
 
 export function useReducedMotion() {
   const [reduced, setReduced] = useState(true);
@@ -37,7 +36,7 @@ export function useArcadePulse(active = true) {
   return opacity;
 }
 
-export function PixelHeart({ size = 32, color = COLORS.mint }: { size?: number; color?: string }) {
+export function PixelHeart({ size = 32, color = COLORS.red }: { size?: number; color?: string }) {
   const rows = ['01100110', '11111111', '11111111', '11111111', '01111110', '00111100', '00011000'];
   return (
     <Svg width={size} height={size} viewBox="0 0 8 8" pointerEvents="none">
@@ -51,27 +50,33 @@ export function ArcadeScreen({ children, footer, scrollEnabled = true, bottomIns
   children: React.ReactNode; footer?: React.ReactNode; scrollEnabled?: boolean; bottomInset?: boolean; canCancelContentTouches?: boolean;
 }) {
   return (
-    <LinearGradient colors={[...GRADIENTS.background]} style={styles.fill}>
+    <View style={styles.fill}>
       <SafeAreaView style={styles.fill} edges={bottomInset ? ['top', 'bottom', 'left', 'right'] : ['top', 'left', 'right']}>
         <ScrollView showsVerticalScrollIndicator={false} scrollEnabled={scrollEnabled} canCancelContentTouches={canCancelContentTouches}
           contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
           <View style={styles.content}>{children}</View>
         </ScrollView>
-        {footer && <View style={styles.footer}><View style={styles.footerInner}>{footer}</View></View>}
+        {footer && <View style={styles.footer}><Grille /><View style={styles.footerInner}>{footer}</View></View>}
       </SafeAreaView>
-    </LinearGradient>
+    </View>
   );
+}
+
+export function Grille() {
+  return <Image pointerEvents="none" accessible={false} source={require("../../assets/chrome-dots.png")}
+    resizeMode="repeat" style={[StyleSheet.absoluteFill, { width: "100%", height: "100%" }]} />;
 }
 
 export function ArcadeHeader({ coins, onBack, disabled }: { coins: number; onBack?: () => void; disabled?: boolean }) {
   return (
     <View style={styles.header}>
+      <Grille />
       {onBack ? (
         <Pressable accessibilityRole="button" accessibilityLabel="支援先の選択に戻る" disabled={disabled}
           onPress={onBack} style={({ pressed }) => [styles.back, pressed && { opacity: 0.6 }]}>
-          <Ionicons name="arrow-back" size={22} color={COLORS.textPrimary} />
+          <Ionicons name="arrow-back" size={22} color={COLORS.white} />
         </Pressable>
-      ) : <View style={styles.logo}><PixelHeart size={23} /><Text style={styles.wordmark}>SpinForGood<Text style={{ color: COLORS.mint }}>.</Text></Text></View>}
+      ) : <View style={styles.logo}><PixelHeart size={23} /><Text style={styles.wordmark}>SpinForGood<Text style={{ color: COLORS.red }}>.</Text></Text></View>}
       {onBack && <Text style={styles.gameWordmark}>SPIN FOR GOOD</Text>}
       <View style={styles.credits} accessible accessibilityLabel={`所持コイン ${coins.toLocaleString()}`}>
         <View style={styles.coin}><Text style={styles.coinLetter}>S</Text></View>
@@ -81,13 +86,13 @@ export function ArcadeHeader({ coins, onBack, disabled }: { coins: number; onBac
   );
 }
 
-export function Eyebrow({ children, color = COLORS.lavender }: { children: React.ReactNode; color?: string }) {
+export function Eyebrow({ children, color = COLORS.carbon }: { children: React.ReactNode; color?: string }) {
   return <Text style={[styles.eyebrow, { color }]}>{children}</Text>;
 }
 
-export function SectionHeading({ index, title, aside }: { index: string; title: string; aside?: string }) {
+export function SectionHeading({ title, aside }: { title: string; aside?: string }) {
   return <View style={styles.sectionHeading}>
-    <View style={styles.sectionLabel}><Text style={styles.index}>{index}</Text><Text style={styles.sectionTitle}>{title}</Text></View>
+    <View style={styles.sectionLabel}><Ionicons name="grid" color={COLORS.indigo} size={16} /><Text style={styles.sectionTitle}>{title}</Text></View>
     {aside && <Text style={styles.aside}>{aside}</Text>}
   </View>;
 }
@@ -99,71 +104,64 @@ export function ArcadeButton({ title, subtitle, onPress, disabled = false, icon 
   return <Pressable accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled} onPress={onPress}
     style={({ pressed }) => [styles.button, style, disabled && styles.disabled, pressed && styles.buttonPressed]}>
     <View style={{ flex: 1 }}><Text style={styles.buttonTitle}>{title}</Text>{subtitle && <Text style={styles.buttonSubtitle}>{subtitle}</Text>}</View>
-    <Ionicons name={icon} size={23} color={COLORS.display} />
+    <View style={styles.arrow}><Ionicons name={icon} size={18} color={COLORS.carbon} /></View>
   </Pressable>;
 }
 
 export function CabinetDisplay({ children, style }: { children: React.ReactNode; style?: StyleProp<ViewStyle> }) {
   return <View style={[styles.cabinet, style]}>
-    <View style={styles.rail} pointerEvents="none">{Array.from({ length: 22 }, (_, i) => <View key={i}
-      style={[styles.railLight, { backgroundColor: [COLORS.pink, COLORS.mint, COLORS.yellow, COLORS.lavender][i % 4] }]} />)}</View>
-    <View style={styles.glass}>{children}<Scanlines /></View>
-    <View style={styles.rail} pointerEvents="none">{Array.from({ length: 22 }, (_, i) => <View key={i}
-      style={[styles.railLight, { backgroundColor: [COLORS.lavender, COLORS.yellow, COLORS.mint, COLORS.pink][i % 4] }]} />)}</View>
+    <Svg pointerEvents="none" width="100%" height="100%" viewBox="0 0 360 160" preserveAspectRatio="xMidYMid slice" style={StyleSheet.absoluteFill}>
+      <Path d="M0 10H56L92 46H162L200 8H258L277 27H360 M0 18H52L88 54H166L204 16H254L273 35H360 M0 148H40L76 112H132 M360 130H298L277 109H239L190 158H148 M360 138H294L273 117H243L200 160 M330 0V53L353 76V94" fill="none" stroke={COLORS.sky} opacity={0.23} strokeWidth={2} />
+      <Circle cx={132} cy={112} r={4} fill={COLORS.sky} opacity={0.35} />
+      <Circle cx={353} cy={94} r={4} fill={COLORS.sky} opacity={0.35} />
+    </Svg>
+    {children}
+    <View pointerEvents="none" style={styles.cut} />
   </View>;
 }
 
-export function Scanlines() {
-  return <View pointerEvents="none" style={[StyleSheet.absoluteFill, { overflow: 'hidden' }]}>
-    {Array.from({ length: 90 }, (_, i) => <View key={i} style={[styles.scanline, { top: i * 6 }]} />)}
-    <LinearGradient colors={['rgba(189,165,237,0.06)', 'transparent', 'rgba(0,0,0,0.16)']} style={StyleSheet.absoluteFill} />
-  </View>;
-}
-
-export function StatusLight({ label = 'READY TO PLAY' }: { label?: string }) {
+export function StatusLight({ label = 'READY TO PLAY', color = COLORS.carbon }: { label?: string; color?: string }) {
   const opacity = useArcadePulse();
-  return <View style={styles.status}><Animated.View style={[styles.statusDot, { opacity }]} /><Text style={styles.statusText}>{label}</Text></View>;
+  return <View style={styles.status}><Animated.View style={[styles.statusDot, { opacity, backgroundColor: color }]} /><Text style={[styles.statusText, { color }]}>{label}</Text></View>;
 }
+
 
 export const arcadeStyles = StyleSheet.create({
-  title: { fontSize: 40, lineHeight: 46, fontWeight: '700', color: COLORS.textPrimary, letterSpacing: -1.5 },
-  body: { fontSize: 16, lineHeight: 26, color: COLORS.textSecondary },
-  note: { fontSize: 12, lineHeight: 20, color: COLORS.textMuted },
-  panel: { backgroundColor: COLORS.surface, borderRadius: 16, borderWidth: 1, borderColor: COLORS.cardBorder, padding: 20, ...SHADOWS.dark },
+  title: { fontSize: 32, lineHeight: 40, fontWeight: '900', color: COLORS.white, textShadowColor: COLORS.carbon, textShadowOffset: { width: 2, height: 3 }, textShadowRadius: 0 },
+  body: { fontSize: 14, lineHeight: 21, color: COLORS.carbon },
+  note: { fontSize: 12, lineHeight: 18, color: COLORS.carbon },
+  panel: { ...raised, backgroundColor: COLORS.platinum, borderRadius: 6, padding: 16 },
 });
 
 const styles = StyleSheet.create({
-  fill: { flex: 1 },
-  scroll: { flexGrow: 1, paddingHorizontal: 24, paddingBottom: 32 },
+  fill: { flex: 1, backgroundColor: COLORS.carbon },
+  scroll: { flexGrow: 1, backgroundColor: COLORS.canvas, paddingHorizontal: 16, paddingBottom: 24 },
   content: { width: '100%', maxWidth: CONTENT_WIDTH, alignSelf: 'center' },
-  footer: { backgroundColor: COLORS.background, borderTopWidth: 1, borderTopColor: COLORS.divider, paddingHorizontal: 24, paddingVertical: 16 },
-  footerInner: { width: '100%', maxWidth: CONTENT_WIDTH, alignSelf: 'center', gap: 12 },
-  header: { minHeight: 64, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 24 },
-  logo: { flexDirection: 'row', alignItems: 'center', gap: 9, flexShrink: 1 },
-  wordmark: { fontSize: 17, color: COLORS.textPrimary, fontWeight: '700', letterSpacing: -0.4 },
-  gameWordmark: { fontSize: 12, color: COLORS.textPrimary, fontWeight: '700', letterSpacing: 0.7, flexShrink: 1 },
-  credits: { flexDirection: 'row', gap: 8, alignItems: 'center', paddingVertical: 8, paddingHorizontal: 12, backgroundColor: COLORS.display, borderWidth: 1, borderColor: COLORS.cardBorder, borderRadius: 8 },
-  creditNumber: { color: COLORS.yellow, fontSize: 14, fontWeight: '700', fontVariant: ['tabular-nums'] },
-  coin: { width: 17, height: 17, borderRadius: 9, borderWidth: 1.5, borderColor: COLORS.yellow, alignItems: 'center', justifyContent: 'center' },
-  coinLetter: { color: COLORS.yellow, fontSize: 10, fontWeight: '700' },
-  back: { minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'center', backgroundColor: COLORS.surface, borderRadius: 8, borderWidth: 1, borderColor: COLORS.cardBorder },
-  eyebrow: { fontSize: 10, letterSpacing: 2.5, fontWeight: '700', lineHeight: 16, marginBottom: 12 },
-  sectionHeading: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 32, marginBottom: 16 },
-  sectionLabel: { flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 1 },
-  index: { color: COLORS.mint, fontSize: 10, letterSpacing: 1, fontWeight: '700', borderWidth: 1, borderColor: COLORS.cardBorder, padding: 5, borderRadius: 4 },
-  sectionTitle: { color: COLORS.textPrimary, fontSize: 18, fontWeight: '700', flexShrink: 1 },
-  aside: { fontSize: 11, color: COLORS.textMuted },
-  button: { minHeight: 58, paddingVertical: 14, paddingHorizontal: 20, backgroundColor: COLORS.yellow, borderRadius: 8, borderBottomWidth: 4, borderBottomColor: COLORS.goldDark, flexDirection: 'row', alignItems: 'center', gap: 12, ...SHADOWS.gold },
-  buttonPressed: { transform: [{ translateY: 3 }], borderBottomWidth: 1 },
-  disabled: { opacity: 0.55 },
-  buttonTitle: { fontSize: 16, fontWeight: '700', color: COLORS.display, letterSpacing: 0.5 },
-  buttonSubtitle: { fontSize: 11, color: '#4E421D', marginTop: 3 },
-  cabinet: { flexDirection: 'row', backgroundColor: COLORS.surfaceHighlight, padding: 8, gap: 8, borderRadius: 16, borderWidth: 1, borderTopWidth: 2, borderColor: COLORS.cardBorder, ...SHADOWS.dark },
-  rail: { width: 4, justifyContent: 'space-between', paddingVertical: 4, overflow: 'hidden' },
-  railLight: { height: 3, width: 4, opacity: 0.7, marginVertical: 2 },
-  glass: { flex: 1, backgroundColor: COLORS.display, borderRadius: 12, borderWidth: 2, borderColor: COLORS.cardBorder, overflow: 'hidden' },
-  scanline: { position: 'absolute', left: 0, right: 0, height: 1, backgroundColor: 'rgba(0,0,0,0.18)' },
-  status: { flexDirection: 'row', gap: 7, alignItems: 'center' },
-  statusDot: { height: 5, width: 5, backgroundColor: COLORS.mint, shadowColor: COLORS.mint, shadowOpacity: 0.7, shadowRadius: 5, shadowOffset: { width: 0, height: 0 } },
-  statusText: { fontSize: 9, letterSpacing: 1.5, fontWeight: '700', color: COLORS.mint },
+  footer: { backgroundColor: COLORS.carbon, borderTopWidth: 2, borderTopColor: COLORS.sky, paddingHorizontal: 16, paddingVertical: 10 },
+  footerInner: { width: '100%', maxWidth: CONTENT_WIDTH, alignSelf: 'center', gap: 8 },
+  header: { backgroundColor: COLORS.carbon, marginHorizontal: -16, paddingHorizontal: 16, minHeight: 60, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 12, borderBottomColor: COLORS.sky, borderBottomWidth: 3 },
+  logo: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1, backgroundColor: COLORS.white, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 20 },
+  wordmark: { fontSize: 19, color: COLORS.carbon, fontWeight: '900', fontStyle: 'italic', letterSpacing: -0.6, flexShrink: 1 },
+  gameWordmark: { fontSize: 13, color: COLORS.amber, fontWeight: '800', letterSpacing: 0.5, flexShrink: 1 },
+  credits: { ...inset, flexDirection: 'row', gap: 6, alignItems: 'center', paddingVertical: 6, paddingHorizontal: 8, backgroundColor: COLORS.carbon, borderRadius: 4 },
+  creditNumber: { color: COLORS.white, fontSize: 15, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  coin: { width: 18, height: 18, borderRadius: 9, backgroundColor: COLORS.amber, alignItems: 'center', justifyContent: 'center' },
+  coinLetter: { color: COLORS.carbon, fontSize: 11, fontWeight: '900' },
+  back: { ...raised, minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'center', backgroundColor: COLORS.indigo, borderRadius: 4 },
+  eyebrow: { fontSize: 11, letterSpacing: 0.5, fontWeight: '800', lineHeight: 16, marginBottom: 8 },
+  sectionHeading: { ...raised, backgroundColor: COLORS.sky, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 16, marginBottom: 8, padding: 8 },
+  sectionLabel: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 },
+  sectionTitle: { color: COLORS.carbon, fontSize: 15, fontWeight: '800', flexShrink: 1 },
+  aside: { fontSize: 11, color: COLORS.carbon, fontWeight: '700', letterSpacing: 0.5 },
+  button: { ...raised, minHeight: 50, paddingVertical: 8, paddingHorizontal: 12, backgroundColor: COLORS.amber, borderRadius: 2, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  buttonPressed: { ...inset, borderTopWidth: 3, backgroundColor: COLORS.gold },
+  disabled: { backgroundColor: COLORS.ice },
+  buttonTitle: { fontSize: 16, fontWeight: '800', color: COLORS.carbon, letterSpacing: 0.5 },
+  buttonSubtitle: { fontSize: 11, color: COLORS.carbon, marginTop: 2 },
+  arrow: { width: 28, height: 28, borderRadius: 14, backgroundColor: COLORS.orange, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: COLORS.carbon },
+  cabinet: { ...raised, backgroundColor: COLORS.indigo, borderRadius: 6, overflow: 'hidden' },
+  cut: { position: 'absolute', width: 24, height: 24, top: -13, right: -13, backgroundColor: COLORS.canvas, transform: [{ rotate: '45deg' }], borderBottomWidth: 1, borderBottomColor: COLORS.white },
+  status: { flexDirection: 'row', gap: 6, alignItems: 'center' },
+  statusDot: { height: 6, width: 6 },
+  statusText: { fontSize: 11, fontWeight: '700', letterSpacing: 0.5 },
 });

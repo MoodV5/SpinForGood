@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../components/AppText';
-import { ArcadeScreen, Eyebrow, PixelHeart, arcadeStyles } from '../components/ArcadeUI';
+import { ArcadeScreen, PixelHeart, arcadeStyles } from '../components/ArcadeUI';
 import { AuthForm, type AuthFields } from '../components/AuthForm';
-import { COLORS } from '../constants/theme';
+import { COLORS, raised, inset } from '../constants/theme';
 
 export function AuthScreen({ onLogin, onRegister, onGuest, notice = '' }: {
   onLogin: (email: string, password: string) => Promise<void>;
@@ -27,8 +27,7 @@ export function AuthScreen({ onLogin, onRegister, onGuest, notice = '' }: {
   };
   return <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
     <ArcadeScreen bottomInset>
-      <View style={styles.brand}><PixelHeart size={28} /><Text style={styles.wordmark}>SpinForGood<Text style={{ color: COLORS.mint }}>.</Text></Text></View>
-      <Eyebrow>CABINET 07 / YOUR NEXT GOOD</Eyebrow>
+      <View style={styles.brand}><PixelHeart size={28} /><Text style={styles.wordmark}>SpinForGood<Text style={{ color: COLORS.red }}>.</Text></Text></View>
       <Text style={[arcadeStyles.title, styles.title]}>小さなスピン。{ '\n' }つながる、いいこと。</Text>
       <Text style={[arcadeStyles.body, styles.description]}>あなたのプレイを、つづきから。</Text>
       <View style={[arcadeStyles.panel, styles.panel]}>
@@ -50,12 +49,12 @@ export function AuthScreen({ onLogin, onRegister, onGuest, notice = '' }: {
   </KeyboardAvoidingView>;
 }
 const styles = StyleSheet.create({
-  fill: { flex: 1 }, brand: { flexDirection: 'row', gap: 10, alignItems: 'center', paddingVertical: 28, marginBottom: 18 },
-  wordmark: { color: COLORS.textPrimary, fontSize: 22, fontWeight: '700' }, title: { fontSize: 28, lineHeight: 40, letterSpacing: -0.7 },
-  description: { marginTop: 12, marginBottom: 28, fontSize: 14 }, panel: { gap: 20 },
-  tabs: { flexDirection: 'row', gap: 8, borderBottomWidth: 1, borderColor: COLORS.cardBorder },
-  tab: { flex: 1, minHeight: 46, justifyContent: 'center', alignItems: 'center', borderBottomWidth: 2, borderBottomColor: 'transparent' },
-  tabActive: { borderBottomColor: COLORS.mint }, tabText: { fontSize: 14, color: COLORS.textMuted, fontWeight: '700' }, tabTextActive: { color: COLORS.mint },
-  guest: { minHeight: 52, alignItems: 'center', justifyContent: 'center', marginTop: 20 }, guestText: { color: COLORS.lavender, fontSize: 14, fontWeight: '700' },
-  note: { textAlign: 'center', marginTop: 4 }, error: { color: COLORS.pink, lineHeight: 22, marginTop: 16 },
+  fill: { flex: 1 }, brand: { flexDirection: 'row', gap: 10, alignItems: 'center', padding: 16, marginHorizontal: -16, backgroundColor: COLORS.carbon, marginBottom: 16 },
+  wordmark: { color: COLORS.white, fontSize: 26, fontWeight: '800' }, title: { fontSize: 28, lineHeight: 40, letterSpacing: -0.7 },
+  description: { backgroundColor: COLORS.lavender, padding: 8, marginTop: 12, marginBottom: 16, fontSize: 14 }, panel: { gap: 12 },
+  tabs: { flexDirection: 'row', gap: 8, borderBottomWidth: 1, borderColor: COLORS.indigo },
+  tab: { flex: 1, minHeight: 46, justifyContent: 'center', alignItems: 'center', ...raised, backgroundColor: COLORS.sky },
+  tabActive: { ...inset, backgroundColor: COLORS.indigo }, tabText: { fontSize: 14, color: COLORS.carbon, fontWeight: '700' }, tabTextActive: { color: COLORS.white },
+  guest: { ...raised, backgroundColor: COLORS.carbon, minHeight: 52, alignItems: 'center', justifyContent: 'center', marginTop: 20 }, guestText: { color: COLORS.white, fontSize: 14, fontWeight: '700' },
+  note: { textAlign: 'center', marginTop: 12, padding: 8, backgroundColor: COLORS.ice }, error: { color: COLORS.carbon, backgroundColor: COLORS.white, padding: 8, lineHeight: 22, marginTop: 16 },
 });

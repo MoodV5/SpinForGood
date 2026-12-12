@@ -24,12 +24,12 @@ export function AccountScreen() {
   return <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
     <ArcadeScreen bottomInset>
       <Pressable accessibilityRole="button" accessibilityLabel="前の画面に戻る" disabled={busy} onPress={() => navigation.goBack()} style={styles.back}>
-        <Ionicons name="arrow-back" size={20} color={COLORS.textPrimary} /><Text style={styles.backText}>戻る</Text>
+        <Ionicons name="arrow-back" size={20} color={COLORS.white} /><Text style={styles.backText}>戻る</Text>
       </Pressable>
       <Eyebrow>PLAYER / ACCOUNT</Eyebrow>
       <Text style={styles.heading}>アカウント</Text>
       <View style={[arcadeStyles.panel, styles.panel]}>
-        <View style={styles.avatar}><Ionicons name="person-outline" color={COLORS.mint} size={28} /></View>
+        <View style={styles.avatar}><Ionicons name="person-outline" color={COLORS.indigo} size={28} /></View>
         <Text style={styles.name}>{game.profile?.isGuest ? 'ゲストでプレイ中' : game.profile?.name}</Text>
         <Text style={arcadeStyles.note}>{game.profile?.isGuest ? '今のコイン・寄付・履歴をそのまま保存できます。' : game.profile?.email}</Text>
       </View>
@@ -58,9 +58,9 @@ export function AccountScreen() {
   </KeyboardAvoidingView>;
 }
 const styles = StyleSheet.create({
-  back: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start', marginBottom: 24 }, backText: { color: COLORS.textPrimary, fontSize: 14 },
-  heading: { fontSize: 30, fontWeight: '700', color: COLORS.textPrimary, marginBottom: 24 }, panel: { gap: 12, marginBottom: 24 },
-  avatar: { width: 56, height: 56, borderRadius: 16, backgroundColor: COLORS.display, alignItems: 'center', justifyContent: 'center' },
-  name: { fontSize: 17, color: COLORS.mint, fontWeight: '700' }, actions: { gap: 18 }, link: { minHeight: 48, alignItems: 'center', justifyContent: 'center' },
-  linkText: { color: COLORS.lavender, fontSize: 14 }, message: { color: COLORS.textSecondary, lineHeight: 24, marginTop: 20 },
+  back: { backgroundColor: COLORS.carbon, paddingHorizontal: 12, minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start', marginBottom: 12 }, backText: { color: COLORS.white, fontSize: 14 },
+  heading: { fontSize: 30, fontWeight: '800', color: COLORS.white, marginBottom: 24 }, panel: { gap: 12, marginBottom: 24 },
+  avatar: { width: 56, height: 56, borderRadius: 4, backgroundColor: COLORS.ice, alignItems: 'center', justifyContent: 'center' },
+  name: { fontSize: 17, color: COLORS.carbon, fontWeight: '700' }, actions: { gap: 12 }, link: { minHeight: 48, alignItems: 'center', justifyContent: 'center' },
+  linkText: { fontWeight: '700', color: COLORS.carbon, fontSize: 14 }, message: { color: COLORS.carbon, backgroundColor: COLORS.white, padding: 12, lineHeight: 24, marginTop: 20 },
 });

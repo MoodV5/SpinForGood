@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
 import { StatusBar } from 'expo-status-bar';
-import { DarkTheme, NavigationContainer } from '@react-navigation/native';
+import { DefaultTheme, NavigationContainer } from '@react-navigation/native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { GameProvider } from './src/context/GameContext';
 import { AppNavigator } from './src/navigation/TabNavigator';
@@ -8,8 +8,8 @@ import { SoundManager } from './src/services/soundManager';
 import { COLORS } from './src/constants/theme';
 
 const navigationTheme = {
-  ...DarkTheme,
-  colors: { ...DarkTheme.colors, primary: COLORS.mint, background: COLORS.background, card: COLORS.surface, text: COLORS.textPrimary, border: COLORS.cardBorder },
+  ...DefaultTheme,
+  colors: { ...DefaultTheme.colors, notification: COLORS.red, primary: COLORS.indigo, background: COLORS.canvas, card: COLORS.carbon, text: COLORS.carbon, border: COLORS.carbon },
 };
 
 export default function App() {

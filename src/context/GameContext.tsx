@@ -183,7 +183,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       <PixelHeart size={44} />
       <Text style={styles.title}>SpinForGood</Text>
       {loadStatus === 'loading'
-        ? <><ActivityIndicator color={COLORS.mint} /><Text style={styles.message}>プレイデータを読み込み中…</Text></>
+        ? <><ActivityIndicator color={COLORS.amber} /><Text style={styles.message}>プレイデータを読み込み中…</Text></>
         : <><Text style={styles.message}>{loadError} 再読み込みをお試しください。</Text>
           <ArcadeButton title="再読み込み" icon="refresh" onPress={() => { setLoadStatus('loading'); setLoadAttempt(value => value + 1); }} />
           {gameApi && <ArcadeButton title="ログイン画面へ" icon="log-in-outline" onPress={() => setLoadStatus('auth')} />}
@@ -205,7 +205,7 @@ export const useGame = (): GameContextType => {
 };
 
 const styles = StyleSheet.create({
-  loading: { flex: 1, backgroundColor: COLORS.background, alignItems: 'center', justifyContent: 'center', padding: 32, gap: 20 },
-  title: { color: COLORS.textPrimary, fontWeight: '700', fontSize: 24 },
-  message: { color: COLORS.textSecondary, textAlign: 'center', lineHeight: 24 },
+  loading: { flex: 1, backgroundColor: COLORS.carbon, alignItems: 'center', justifyContent: 'center', padding: 32, gap: 20 },
+  title: { color: COLORS.white, fontWeight: '700', fontSize: 24 },
+  message: { color: COLORS.ice, textAlign: 'center', lineHeight: 24 },
 });

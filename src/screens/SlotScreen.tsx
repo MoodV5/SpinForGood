@@ -11,7 +11,7 @@ import { ClassicSlotSymbol } from '../components/ClassicSlotSymbol';
 import type { SpinResult } from '../services/slotEngine';
 import { useGame } from '../context/GameContext';
 import { BET_OPTIONS, SLOT_SYMBOLS } from '../constants/slotConfig';
-import { COLORS, CONTENT_WIDTH } from '../constants/theme';
+import { COLORS, raised, inset, CONTENT_WIDTH } from '../constants/theme';
 import { SoundManager } from '../services/soundManager';
 import { CABINET_SIZE } from '../constants/cabinetTheme';
 import type { RootStackParamList } from '../navigation/types';
@@ -21,7 +21,7 @@ export const SlotScreen: React.FC = () => {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const game = useGame();
   const { width } = useWindowDimensions();
-  const [machineWidth, setMachineWidth] = useState(() => Math.min(width - 48, CONTENT_WIDTH));
+  const [machineWidth, setMachineWidth] = useState(() => Math.min(width - 32, CONTENT_WIDTH));
   const machineScale = Math.min(1, Math.max(0.3, machineWidth / CABINET_SIZE.stageWidth));
   const [bet, setBet] = useState(BET_OPTIONS[0]);
   const [isSpinning, setIsSpinning] = useState(false);
@@ -92,7 +92,7 @@ export const SlotScreen: React.FC = () => {
 
   return <ArcadeScreen bottomInset scrollEnabled={!isDragging} canCancelContentTouches={false}>
     <ArcadeHeader coins={game.coins} disabled={disabled} onBack={() => { SoundManager.play('tap'); navigation.goBack(); }} />
-    <View style={styles.topLine}><Eyebrow>PLAYER 01 / LET'S SPIN</Eyebrow><StatusLight label={disabled ? 'PLAY IN PROGRESS' : 'READY TO PLAY'} /></View>
+    <View style={styles.topLine}><Eyebrow>支援先</Eyebrow><StatusLight label={disabled ? 'PLAY IN PROGRESS' : 'READY TO PLAY'} /></View>
     <View style={styles.project}>
       <View style={styles.projectIcon}><ProjectIcon id={project.id} /></View>
       <View style={{ flex: 1 }}><Text style={styles.projectName}>{project.name}</Text><Text style={styles.projectRates}>{project.country}  ·  寄付 {donationPct}% / 還元 {100 - donationPct}%</Text></View>
@@ -114,7 +114,7 @@ export const SlotScreen: React.FC = () => {
           <Text style={styles.refillText}>{refilling ? '追加中…' : '無料で1,000コインを追加 ＋'}</Text>
         </Pressable>}
       </> : showResult && result ? <Animated.View style={{ opacity: resultOpacity, alignItems: 'center', gap: 7 }}>
-        <Text style={[styles.resultTitle, { color: result.isWin ? COLORS.yellow : COLORS.textSecondary }]}>{result.isWin ? result.matchCount === 3 ? 'BIG WIN. BIG HEART!' : 'A LITTLE WIN!' : 'NEXT SPIN, NEW CHANCE.'}</Text>
+        <Text style={[styles.resultTitle, { color: result.isWin ? COLORS.amber : COLORS.white }]}>{result.isWin ? result.matchCount === 3 ? 'BIG WIN. BIG HEART!' : 'A LITTLE WIN!' : 'NEXT SPIN, NEW CHANCE.'}</Text>
         <Text style={styles.resultDetail}>{result.isWin ? `あなたへ ＋${result.payout.toLocaleString()}  /  支援先へ ＋${result.donationAmount.toLocaleString()}` : '絵柄が2つ以上そろうと当たりです。'}</Text>
       </Animated.View> : <>
         <Text style={styles.readyTitle}>{disabled ? 'いいこと、まわっています。' : 'そのひと回しが、きっかけに。'}</Text>
@@ -127,7 +127,7 @@ export const SlotScreen: React.FC = () => {
       <View style={styles.betOptions}>{BET_OPTIONS.map(option => <Pressable key={option} accessibilityRole="button" accessibilityLabel={`${option}コインをベット`} accessibilityState={{ selected: bet === option, disabled }}
         disabled={disabled} onPress={() => { if (!spinning.current) { SoundManager.play('tap'); setBet(option); } }}
         style={({ pressed }) => [styles.bet, bet === option && styles.betActive, pressed && { opacity: 0.7 }, disabled && { opacity: 0.6 }]}>
-        <Text style={[styles.betText, bet === option && { color: COLORS.display }]}>{option}</Text>
+        <Text style={[styles.betText, bet === option && { color: COLORS.white }]}>{option}</Text>
       </Pressable>)}</View>
       <ArcadeButton title={isPreparing ? '準備中…' : isSpinning ? 'SPINNING…' : 'スピンする'} subtitle={`${bet} COINS · PLAY FOR GOOD`} icon="play" onPress={handleSpin} disabled={disabled} />
     </View>
@@ -138,43 +138,43 @@ export const SlotScreen: React.FC = () => {
     </View>
     <View style={styles.stats}><Text style={styles.stat}>{game.totalSpins} PLAYS</Text><Text style={styles.stat}>{game.totalWins} WINS</Text><Text style={styles.stat}>{game.totalSpins ? Math.round(game.totalWins / game.totalSpins * 100) : 0}% WIN RATE</Text></View>
     <View style={styles.paytable}><Text style={styles.paytableLabel}>3つ一致の倍率 · 2つ一致はその20%</Text><View style={styles.symbols}>{SLOT_SYMBOLS.map(symbol => <View key={symbol.id} style={styles.symbol}><ClassicSlotSymbol id={symbol.id} size={26} /><Text style={styles.multiplier}>×{symbol.multiplier}</Text></View>)}</View></View>
-    <Text style={[arcadeStyles.note, { textAlign: 'center', marginTop: 20 }]}>仮想コインのデモです。実際の送金は行いません。</Text>
+    <Text style={[arcadeStyles.note, { textAlign: 'center', marginTop: 12, padding: 8, backgroundColor: COLORS.ice }]}>仮想コインのデモです。実際の送金は行いません。</Text>
   </ArcadeScreen>;
 };
 
 const styles = StyleSheet.create({
-  topLine: { flexDirection: 'row', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', alignItems: 'baseline' },
-  project: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, marginTop: 4, backgroundColor: COLORS.surface, borderWidth: 1, borderColor: COLORS.cardBorder, borderRadius: 8 },
-  projectIcon: { width: 35, height: 35, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.display, borderRadius: 8 },
-  projectName: { fontSize: 13, fontWeight: '700', color: COLORS.textPrimary, lineHeight: 20 },
-  projectRates: { fontSize: 10, color: COLORS.textSecondary, marginTop: 4, lineHeight: 16 },
-  machineViewport: { alignItems: 'center', justifyContent: 'center', marginTop: 12 },
+  topLine: { backgroundColor: COLORS.sky, paddingHorizontal: 12, paddingTop: 8, flexDirection: 'row', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', alignItems: 'baseline' },
+  project: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, ...raised, backgroundColor: COLORS.platinum, borderRadius: 4 },
+  projectIcon: { width: 35, height: 35, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.ice, borderRadius: 4 },
+  projectName: { fontSize: 13, fontWeight: '700', color: COLORS.carbon, lineHeight: 20 },
+  projectRates: { fontSize: 11, color: COLORS.indigo, marginTop: 4, lineHeight: 16 },
+  machineViewport: { ...inset, backgroundColor: COLORS.carbon, borderRadius: 6, alignItems: 'center', justifyContent: 'center', marginTop: 12 },
   machineRow: { width: CABINET_SIZE.stageWidth, height: CABINET_SIZE.stageHeight, paddingLeft: CABINET_SIZE.bodyInset, position: 'relative' },
   lever: { position: 'absolute', left: CABINET_SIZE.bodyInset + CABINET_SIZE.width - 2, top: CABINET_SIZE.leverTop },
-  result: { minHeight: 92, justifyContent: 'center', alignItems: 'center', gap: 9 },
-  resultTitle: { color: COLORS.yellow, fontSize: 20, fontWeight: '700', textAlign: 'center', letterSpacing: 0.5 },
-  readyTitle: { color: COLORS.textPrimary, fontSize: 14, fontWeight: '700', textAlign: 'center' },
-  resultDetail: { color: COLORS.textSecondary, fontSize: 11, textAlign: 'center', lineHeight: 18 },
-  refill: { padding: 10, borderRadius: 4, backgroundColor: COLORS.surface, borderWidth: 1, borderColor: COLORS.mint },
-  refillText: { fontSize: 12, color: COLORS.mint, fontWeight: '700' },
-  controls: { gap: 16, padding: 18, backgroundColor: COLORS.surface, borderWidth: 1, borderTopWidth: 2, borderColor: COLORS.cardBorder, borderRadius: 16 },
+  result: { backgroundColor: COLORS.carbon, padding: 8, minHeight: 80, justifyContent: 'center', alignItems: 'center', gap: 9 },
+  resultTitle: { color: COLORS.white, fontSize: 20, fontWeight: '700', textAlign: 'center', letterSpacing: 0.5 },
+  readyTitle: { color: COLORS.white, fontSize: 14, fontWeight: '700', textAlign: 'center' },
+  resultDetail: { color: COLORS.ice, fontSize: 11, textAlign: 'center', lineHeight: 18 },
+  refill: { ...raised, minHeight: 44, padding: 12, borderRadius: 2, backgroundColor: COLORS.amber },
+  refillText: { fontSize: 12, color: COLORS.carbon, fontWeight: '700' },
+  controls: { gap: 8, padding: 12, ...raised, backgroundColor: COLORS.platinum, borderRadius: 4 },
   betHeader: { flexDirection: 'row', justifyContent: 'space-between' },
-  betLabel: { fontSize: 9, letterSpacing: 1.8, color: COLORS.textSecondary, fontWeight: '700' },
-  betUnit: { color: COLORS.textMuted, fontSize: 9, letterSpacing: 1 },
-  betOptions: { flexDirection: 'row', gap: 10 },
-  bet: { flex: 1, minHeight: 44, borderRadius: 4, backgroundColor: COLORS.display, borderWidth: 1, borderColor: COLORS.cardBorder, alignItems: 'center', justifyContent: 'center' },
-  betActive: { backgroundColor: COLORS.lavender, borderColor: COLORS.lavender },
-  betText: { color: COLORS.textSecondary, fontSize: 17, fontWeight: '700', fontVariant: ['tabular-nums'] },
-  impact: { marginTop: 24, gap: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' },
+  betLabel: { fontSize: 11, letterSpacing: 1.8, color: COLORS.indigo, fontWeight: '700' },
+  betUnit: { color: COLORS.indigo, fontSize: 11, letterSpacing: 1 },
+  betOptions: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  bet: { ...raised, flexGrow: 1, flexBasis: 44, minHeight: 44, borderRadius: 2, backgroundColor: COLORS.ice, alignItems: 'center', justifyContent: 'center' },
+  betActive: { ...inset, backgroundColor: COLORS.indigo },
+  betText: { color: COLORS.indigo, fontSize: 17, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  impact: { ...raised, backgroundColor: COLORS.ice, padding: 12, marginTop: 16, gap: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' },
   impactLabel: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  impactText: { color: COLORS.textSecondary, fontSize: 11 },
-  impactValue: { color: COLORS.mint, fontSize: 23, fontWeight: '700', fontVariant: ['tabular-nums'] },
-  impactUnit: { color: COLORS.textMuted, fontSize: 9, letterSpacing: 1 },
-  stats: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 16, borderTopWidth: 1, borderTopColor: COLORS.divider, paddingTop: 16, gap: 10 },
-  stat: { color: COLORS.textMuted, fontSize: 9, letterSpacing: 0.5 },
-  paytable: { marginTop: 32, gap: 16, padding: 16, backgroundColor: COLORS.display, borderRadius: 8, borderWidth: 1, borderColor: COLORS.cardBorder },
-  paytableLabel: { color: COLORS.textSecondary, fontSize: 10, textAlign: 'center' },
+  impactText: { color: COLORS.indigo, fontSize: 11 },
+  impactValue: { color: COLORS.carbon, fontSize: 23, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  impactUnit: { color: COLORS.indigo, fontSize: 11, letterSpacing: 1 },
+  stats: { padding: 12, backgroundColor: COLORS.ice, flexWrap: 'wrap', flexDirection: 'row', justifyContent: 'space-between', borderStyle: 'dotted', borderTopWidth: 1, borderTopColor: COLORS.indigo, paddingTop: 16, gap: 10 },
+  stat: { color: COLORS.indigo, fontSize: 11, letterSpacing: 0.5 },
+  paytable: { marginTop: 12, gap: 16, padding: 16, backgroundColor: COLORS.ice, borderRadius: 4, borderWidth: 1, borderColor: COLORS.indigo },
+  paytableLabel: { color: COLORS.indigo, fontSize: 11, textAlign: 'center' },
   symbols: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
   symbol: { gap: 7, alignItems: 'center' },
-  multiplier: { color: COLORS.textMuted, fontSize: 10, fontVariant: ['tabular-nums'] },
+  multiplier: { color: COLORS.indigo, fontSize: 11, fontVariant: ['tabular-nums'] },
 });

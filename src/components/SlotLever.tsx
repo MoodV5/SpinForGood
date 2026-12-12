@@ -3,7 +3,7 @@ import React, { useEffect, useRef } from 'react';
 import { Animated, PanResponder, Platform, StyleSheet, View, type ViewStyle } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { COLORS } from '../constants/theme';
-import { CHROME } from '../constants/cabinetTheme';
+import { CABINET, CHROME } from '../constants/cabinetTheme';
 import { SoundManager } from '../services/soundManager';
 import { useReducedMotion } from './ArcadeUI';
 
@@ -82,11 +82,11 @@ export const SlotLever: React.FC<SlotLeverProps> = ({ onPull, disabled, onDragSt
 
   return <View style={[styles.container, disabled && { opacity: 0.65 }]}>
     <View style={styles.mountArm} />
-    <LinearGradient colors={[...CHROME]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.pivotFrame}>
+    <LinearGradient colors={CHROME} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.pivotFrame}>
       <View style={styles.pivot}><View style={styles.pivotScrew} /></View>
     </LinearGradient>
     <Animated.View pointerEvents="none" style={[styles.rod, { transform: [{ translateY: rodShift }, { scaleY: rodScale }] }]}>
-      <LinearGradient colors={['#3C3446', '#93889F', '#E7E1ED', '#554A61']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
+      <LinearGradient colors={CHROME} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
     </Animated.View>
     <Animated.View style={[styles.handleTarget, touchStyle, { transform: [{ translateY: pullY }] }]}
       accessible accessibilityRole="button" accessibilityLabel="レバーを引いてスピン" accessibilityState={{ disabled }}
@@ -107,15 +107,15 @@ export const SlotLever: React.FC<SlotLeverProps> = ({ onPull, disabled, onDragSt
 
 const styles = StyleSheet.create({
   container: { width: 62, height: 196, alignItems: 'center' },
-  mountArm: { position: 'absolute', top: 148, left: -6, height: 14, width: 37, borderTopWidth: 2, borderBottomWidth: 2, borderColor: '#A79BB4', backgroundColor: '#494052' },
-  pivotFrame: { position: 'absolute', top: 143, left: 14, width: 34, height: 34, padding: 4, borderRadius: 17, borderWidth: 1, borderColor: '#60536E' },
-  pivot: { flex: 1, borderRadius: 13, backgroundColor: COLORS.surfaceHighlight, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#9283A1' },
-  pivotScrew: { height: 8, width: 8, borderRadius: 4, backgroundColor: '#ADA2B8', borderWidth: 1, borderColor: '#60536E' },
-  rod: { position: 'absolute', top: 40, left: 26, height: 120, width: 10, borderWidth: 1, borderColor: '#51445E', borderRadius: 4, overflow: 'hidden' },
+  mountArm: { position: 'absolute', top: 148, left: -6, height: 14, width: 37, borderTopWidth: 2, borderBottomWidth: 2, borderColor: COLORS.sky, backgroundColor: COLORS.indigo },
+  pivotFrame: { position: 'absolute', top: 143, left: 14, width: 34, height: 34, padding: 4, borderRadius: 17, borderWidth: 1, borderColor: CABINET.recess },
+  pivot: { flex: 1, borderRadius: 13, backgroundColor: COLORS.indigo, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: COLORS.sky },
+  pivotScrew: { height: 8, width: 8, borderRadius: 4, backgroundColor: COLORS.amber, borderWidth: 1, borderColor: CABINET.recess },
+  rod: { position: 'absolute', top: 40, left: 26, height: 120, width: 10, borderWidth: 1, borderColor: CABINET.steel, borderRadius: 4, overflow: 'hidden' },
   handleTarget: { position: 'absolute', top: 0, left: 0, width: 62, height: 62, alignItems: 'center', justifyContent: 'center' },
   knob: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, borderColor: '#690B14', shadowColor: '#000', shadowOpacity: 0.5, shadowOffset: { width: 2, height: 4 }, shadowRadius: 5, elevation: 4, overflow: 'hidden' },
   knobGlow: { position: 'absolute', width: 48, height: 48, borderRadius: 24, backgroundColor: 'rgba(255,58,52,0.2)', shadowColor: '#FF4D46', shadowOpacity: 0.6, shadowRadius: 12, shadowOffset: { width: 0, height: 0 } },
   reflection: { position: 'absolute', top: 5, left: 7, width: 14, height: 9, borderRadius: 8, backgroundColor: 'rgba(255,255,255,0.72)', transform: [{ rotate: '-32deg' }] },
   reflectionSmall: { position: 'absolute', top: 14, left: 6, width: 4, height: 5, borderRadius: 3, backgroundColor: 'rgba(255,235,215,0.4)' },
-  label: { position: 'absolute', top: 183, color: COLORS.textSecondary, fontSize: 8, letterSpacing: 1, fontWeight: '700' },
+  label: { position: 'absolute', top: 183, color: COLORS.amber, fontSize: 10, letterSpacing: 0.5, fontWeight: '800' },
 });

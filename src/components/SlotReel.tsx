@@ -4,7 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { View, Animated, Easing, Platform, StyleSheet } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SLOT_SYMBOLS, SYMBOL_SIZE, VISIBLE_SYMBOLS } from '../constants/slotConfig';
-import { CABINET } from '../constants/cabinetTheme';
+import { COLORS } from '../constants/theme';
 import { generateStrip } from '../services/slotEngine';
 import { ClassicSlotSymbol } from './ClassicSlotSymbol';
 import { useReducedMotion } from './ArcadeUI';
@@ -70,11 +70,11 @@ export const SlotReel: React.FC<SlotReelProps> = ({ targetIndex, isSpinning, ree
             </View>
           ))}
         </Animated.View>
-        <LinearGradient pointerEvents="none" colors={['rgba(45,34,58,0.24)', 'rgba(247,243,250,0)', 'rgba(45,34,58,0.22)']}
+        <LinearGradient pointerEvents="none" colors={['rgba(61,79,151,0.24)', 'rgba(255,255,255,0)', 'rgba(61,79,151,0.22)']}
           locations={[0, 0.5, 1]} style={StyleSheet.absoluteFill} />
       </View>
 
-      <View style={[styles.payline, { top: symbolSize * 1.5 }]} pointerEvents="none" />
+      <View style={[styles.payline, { top: symbolSize, height: symbolSize }]} pointerEvents="none" />
     </View>
   );
 };
@@ -85,10 +85,10 @@ const styles = StyleSheet.create({
   },
   reelWindow: {
     overflow: 'hidden',
-    backgroundColor: CABINET.paper,
+    backgroundColor: COLORS.white,
     borderRadius: 3,
     borderWidth: 1,
-    borderColor: '#867B93',
+    borderColor: COLORS.indigo,
   },
   strip: {
     flexDirection: 'column',
@@ -101,7 +101,8 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 0,
     right: 0,
-    height: 1,
-    backgroundColor: 'rgba(181,26,27,0.32)',
+    borderTopWidth: 1, borderBottomWidth: 1,
+    borderColor: COLORS.amber,
+    backgroundColor: 'rgba(236,171,55,0.07)',
   },
 });
