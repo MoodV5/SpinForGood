@@ -162,10 +162,26 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--carbon);
 .login-wrap h1 { font-size: 24px; margin: 0; border-radius: 5px 5px 0 0 }
 .login-panel { padding: 20px; border-radius: 0 0 5px 5px }
 .login-panel .primary { margin-top: 4px; font-size: 15px; min-height: 50px }
+.slot-settings { display: grid; grid-template-columns: minmax(0, 2fr) minmax(286px, 1fr); gap: 16px; align-items: start }
+.slot-settings .form-panel { margin: 0 }
+.slot-settings button[hidden] { display: none }
+.slot-settings button:disabled { background: var(--platinum); color: #545a6d; cursor: default; filter: none; transform: none }
+.slot-copy,.slot-actions { padding: 14px 16px }
+.slot-table { background: white; text-align: right }
+.slot-table td:first-child,.slot-table th:first-child { text-align: left }
+.slot-table label { flex-direction: row; align-items: center; gap: 10px; cursor: pointer }
+.slot-table label span { font-size: 24px }
+.slot-table input { width: 94px; text-align: right; font-weight: bold }
+.slot-table td:last-child { width: 27%; color: var(--indigo); font-weight: bold }
+.slot-table progress { display: block; width: 100%; height: 10px; accent-color: var(--indigo) }
+.slot-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap }
+.slot-actions strong { margin-right: auto }
+.slot-status { background: white; padding: 10px; border-left: 4px solid var(--indigo); font-size: 13px }
+.slot-status.error { border-color: var(--danger) }
 @media (max-width: 1080px) {
   .sidebar { position: static; width: 100%; flex-direction: row; align-items: center; flex-wrap: wrap; justify-content: space-between; padding: 14px 16px; border: 0 }
   .sidebar-label,.sidebar-bottom { display: none }
-  .sidebar-nav { grid-template-columns: repeat(3,1fr) }
+  .sidebar-nav { grid-template-columns: repeat(4,1fr) }
   .nav-link { gap: 8px }
   .app-shell { margin: 0 }
   .topbar { background: var(--chrome); color: var(--carbon); padding: 6px 16px; border-bottom-color: var(--indigo) }
@@ -173,6 +189,7 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--carbon);
   .main-content { padding: 16px }
 }
 @media (max-width: 800px) {
+  .slot-settings { grid-template-columns: minmax(0,1fr) }
   .edit-grid,.status-panel { grid-template-columns: minmax(0,1fr) }
   .stats-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px }
   input,select,textarea { font-size: 16px }
@@ -187,6 +204,14 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--carbon);
   .user-cell { max-width: none; min-height: 44px }
 }
 @media (max-width: 640px) {
+  .slot-table th,.slot-table td { padding: 8px 4px; font-size: 12px }
+  .slot-table input { width: 68px; padding: 5px; appearance: textfield }
+  .slot-table input::-webkit-inner-spin-button { appearance: none }
+  .slot-table label { gap: 3px; font-size: 12px; white-space: normal }
+  .slot-table label span { font-size: 18px }
+  .slot-table td:last-child { width: 22% }
+  .slot-actions strong { flex-basis: 100% }
+  .slot-actions button { flex: 1; padding-inline: 4px }
   .sidebar { justify-content: center }
   .sidebar-nav { width: 100%; gap: 4px }
   .nav-link { padding: 6px 2px; justify-content: center; font-size: 12px }

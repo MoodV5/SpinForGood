@@ -28,6 +28,12 @@ export type Credit = EntityTimestamps & { id: number; user_id: number; request_i
 export type Token = EntityTimestamps & { id: number; tokenable_type: string; tokenable_id: number; name: string; token: string; expires_at: Date | null };
 export type Audit = EntityTimestamps & { id: number; admin_id: number; user_id: number; action: string; reason: string; details: object };
 export type Session = { token: string; user_id: number; auth_version: number; expires_at: Date };
+export type SlotSettings = { id: number; version: number; weights: Record<string, number> };
+
+export const SlotSettingsEntity = new EntitySchema<SlotSettings>({
+  name: 'SlotSettings', tableName: 'slot_settings',
+  columns: { id: { type: Number, primary: true }, version: { type: Number, unsigned: true }, weights: { type: 'json' } },
+});
 
 const id = { type: 'bigint', unsigned: true, primary: true, generated: 'increment' } as const;
 const count = { type: 'bigint', unsigned: true, default: 0 } as const;
@@ -150,6 +156,22 @@ export class Baseline1760000000000 implements MigrationInterface {
   }
 }
 
+export class SlotSettings1760000000001 implements MigrationInterface {
+  async up(db: QueryRunner): Promise<void> {
+    await db.query(`CREATE TABLE IF NOT EXISTS slot_settings (
+      id INT PRIMARY KEY, version INT UNSIGNED NOT NULL, weights JSON NOT NULL
+    ) ${tableOptions}`);
+    // Preserve the pre-migration distribution, including on a retry after creating the table.
+    await db.query(`INSERT INTO slot_settings (id, version, weights)
+      VALUES (1, 1, '{"cherry":0,"lemon":0,"bell":0,"diamond":0,"seven":100}')
+      ON DUPLICATE KEY UPDATE id = id`);
+  }
+
+  async down(): Promise<void> {
+    throw new Error('Slot settings contain administrator changes and cannot be automatically dropped.');
+  }
+}
+
 export function getDataSourceOptions(): DataSourceOptions {
   const host = process.env.DB_HOST ?? '127.0.0.1';
   const ca = process.env.DB_TLS_CA;
@@ -159,7 +181,7 @@ export function getDataSourceOptions(): DataSourceOptions {
     charset: 'utf8mb4', timezone: 'Z', supportBigNumbers: false,
     ssl: ca ? { ca: readFileSync(ca), rejectUnauthorized: true, verifyIdentity: true } : undefined,
     extra: { allowPublicKeyRetrieval: !ca && ['127.0.0.1', 'localhost', '::1'].includes(host) },
-    entities: [UserEntity, ProjectEntity, SpinLogEntity, CoinTransactionEntity, AccessTokenEntity, AdminAuditLogEntity, AdminSessionEntity], subscribers: [TimestampDefaults],
-    synchronize: false, migrations: [Baseline1760000000000], migrationsTableName: 'nest_migrations', migrationsTransactionMode: 'none',
+    entities: [UserEntity, ProjectEntity, SpinLogEntity, CoinTransactionEntity, AccessTokenEntity, AdminAuditLogEntity, AdminSessionEntity, SlotSettingsEntity], subscribers: [TimestampDefaults],
+    synchronize: false, migrations: [Baseline1760000000000, SlotSettings1760000000001], migrationsTableName: 'nest_migrations', migrationsTransactionMode: 'none',
   };
 }

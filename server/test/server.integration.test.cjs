@@ -17,6 +17,34 @@ test('the game keeps the Laravel payout rules and integer rounding', () => {
   assert.equal(result.donationAmount, 23);
 });
 
+test('single-symbol weights keep triples, pairs and misses distinct', () => {
+  const weights = { cherry: 0, lemon: 0, bell: 0, diamond: 0, seven: 100 };
+  const roll = (...values) => calculateSpin(10, 25, () => values.shift() ?? 0, weights);
+  const triple = roll(0, 0);
+  assert.deepEqual(triple.reels, [4, 4, 4]);
+  assert.equal(triple.rawPayout, 1000);
+  assert.equal(triple.payout, 250);
+  const pair = roll(0, 0.9, 0, 0.999, 0);
+  assert.deepEqual(pair.reels, [3, 4, 4]);
+  assert.equal(pair.rawPayout, 200);
+  const miss = roll(0.99);
+  assert.equal(new Set(miss.reels).size, 3);
+  assert.equal(miss.rawPayout, 0);
+  assert.ok(miss.symbols.every(s => s && s.probability === weights[s.id]));
+  assert.throws(() => calculateSpin(10, 25, Math.random, { ...weights, seven: 0 }), /Invalid symbol weights/);
+});
+
+test('relative weights select matching symbols without changing the default distribution', () => {
+  const weights = { cherry: 1, lemon: 0, bell: 0, diamond: 0, seven: 3 };
+  const roll = value => {
+    const values = [0, 0, value];
+    return calculateSpin(10, 25, () => values.shift(), weights).reels;
+  };
+  assert.deepEqual(roll(0.24999), [0, 0, 0]);
+  assert.deepEqual(roll(0.25), [4, 4, 4]);
+  assert.equal(calculateSpin(10, 25, () => 0).symbols[0].probability, 25);
+});
+
 test('PHP bcrypt credentials and newly created credentials are verified exactly', async () => {
   const phpHash = hashSync(' admin-credential-123 ', 4).replace('$2b$', '$2y$');
   assert.ok(await verifyPassword(' admin-credential-123 ', phpHash));
@@ -110,6 +138,28 @@ test('MySQL end-to-end: app compatibility, concurrent spins, and protected admin
   assert.equal(list.status, 200, list.html);
   assert.match(list.html, /選手/);
   assert.doesNotMatch(list.html, /旧ゲスト/);
+
+  assert.match(list.html, /href="\/admin\/slots"/);
+  assert.equal((await web('/slots')).status, 303);
+  const settings = await web('/slots', auth);
+  assert.equal(settings.status, 200, settings.html);
+  const changes = { version: 1, reason: '当たり絵柄の調整', cherry: 0, lemon: 0, bell: 10, diamond: 0, seven: 0 };
+  const update = body => web('/slots', { ...auth, csrf: settings.csrf, body });
+  assert.equal((await web('/slots', { ...auth, body: changes })).status, 403);
+  for (const bell of [0, -1, 0.5, 10001, '', 'bad']) {
+    assert.equal((await update({ ...changes, bell })).status, 422);
+  }
+  const saves = await Promise.all([update(changes), update(changes)]);
+  assert.deepEqual(saves.map(s => s.status).sort(), [303, 409]);
+  assert.match((await web('/slots', auth)).html, /設定 #2/);
+  assert.match((await web('/activity', auth)).html, /当たり絵柄の調整/);
+  const replay = await (await api('/spins', login.token, body)).json();
+  assert.deepEqual(replay.result, plays[0].result);
+  assert.equal(replay.snapshot.state.slotLogs[0].rulesVersion, 1);
+  const changed = await (await api('/spins', legacyToken.id + '|' + legacySecret, { ...body, requestId: randomUUID() })).json();
+  assert.equal(changed.snapshot.state.slotLogs[0].rulesVersion, 2);
+  assert.ok(changed.result.symbols.some(s => s.id === 'bell' && s.probability === 10));
+  assert.ok(changed.result.symbols.every(s => s.probability === changes[s.id]));
 
   const detailPath = '/users/' + guest.userId;
   const detail = await web(detailPath, auth);

@@ -10,6 +10,7 @@ const cookieName = 'spin_admin';
 const loginCookie = 'spin_admin_login';
 const cookieOptions = { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'strict' as const, path: '/admin' };
 const labels: Record<string, string> = {
+  slot_weights_updated: '絵柄の出現確率を変更',
   user_deleted: 'ユーザーを削除', profile_updated: 'プロフィールを編集', coins_adjusted: 'コイン残高を調整',
   suspended: '利用を停止', reactivated: '利用を再開', admin_credentials_reset: '管理者アカウントを再設定',
   admin_created: '管理者を設定', spin: 'スピン', refill: '無料補充', initial: '初期コイン', admin_adjustment: '管理者による調整',
@@ -27,11 +28,12 @@ type RequestBody = Record<string, unknown>;
 export class AdminController {
   constructor(private readonly admin: AdminService, private readonly rate: RateLimitService) {}
 
-  @All(['', 'login', 'logout', 'users', 'users/:id', 'users/:id/profile', 'users/:id/status', 'users/:id/coins', 'users/:id/delete', 'activity', 'account'])
+  @All(['', 'login', 'logout', 'users', 'users/:id', 'users/:id/profile', 'users/:id/status', 'users/:id/coins', 'users/:id/delete', 'activity', 'account', 'slots'])
   async route(@Req() req: Request, @Res() res: Response) {
-    res.set({ 'Cache-Control': 'no-store, private', 'X-Frame-Options': 'DENY', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'same-origin',
-      'Content-Security-Policy': "default-src 'none'; style-src 'self'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'" });
     const path = req.path.replace(/\/$/, '');
+    res.set({ 'Cache-Control': 'no-store, private', 'X-Frame-Options': 'DENY', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'same-origin',
+      'Content-Security-Policy': "default-src 'none'; style-src 'self'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
+        + (path === '/admin/slots' ? "; script-src 'self'" : '') });
     const secret = cookie(req, cookieName);
     const actor = await this.admin.session(secret);
     const body: RequestBody = req.body ?? {};
@@ -56,6 +58,15 @@ export class AdminController {
       }
       if (!actor) return res.redirect(303, '/admin/login');
       if (req.method === 'POST' && !equal(csrf(secret), body.csrf)) return renderError('ページを再読み込みしてから操作してください。', 403);
+      if (path === '/admin/slots') {
+        if (req.method === 'GET') return this.render(res, 'slot-settings', actor, secret, {
+          ...await this.admin.slotSettings(), success: req.query.saved === '1' ? '保存しました。次のスピンから新しい設定が適用されます。' : '',
+        });
+        if (req.method !== 'POST') return res.sendStatus(405);
+        this.rate.check('admin-slots:' + actor.id, 30);
+        await this.admin.updateSlotSettings(actor, body);
+        return res.redirect(303, '/admin/slots?saved=1');
+      }
       if (req.method === 'GET') {
         if (path === '/admin') return res.redirect('/admin/users');
         if (path === '/admin/users') return this.render(res, 'user-list', actor, secret, { ...await this.admin.directory(req.query), success: req.query.deleted === '1' ? 'ユーザーを削除しました。' : '' });
@@ -86,6 +97,9 @@ export class AdminController {
     } catch (error) {
       if (!(error instanceof HttpException)) throw error;
       const response = error.getResponse() as { message?: string };
+      if (actor && path === '/admin/slots' && [409, 422].includes(error.getStatus())) {
+        return this.render(res, 'slot-settings', actor, secret, { ...await this.admin.slotSettings(), error: response.message }, error.getStatus());
+      }
       if (actor && req.method === 'POST' && req.params.id && [409, 422].includes(error.getStatus())) {
         const id = Number(req.params.id);
         return this.render(res, 'user-detail', actor, secret, { ...await this.admin.detail(id, {}), error: response.message }, error.getStatus());

@@ -3,7 +3,8 @@ import type { Request } from 'express';
 import { randomUUID } from 'node:crypto';
 import { DataSource, EntityManager, LessThan } from 'typeorm';
 import { findUserCredentialsByEmail, sha256, isDuplicateKeyError, readEmailAddress, throwHttpError, invalidInput, readInteger, findUserForUpdate, verifyPassword, validateNewPassword, hashPassword, generateTokenSecret, readText, LARAVEL_USER_TOKEN_TYPE, runTransactionWithRetry, readUuid } from './auth.service';
-import { AdminAuditLogEntity, CoinTransactionEntity, AdminSessionEntity, SpinLogEntity, AccessTokenEntity, User, UserEntity } from './data-source';
+import { AdminAuditLogEntity, CoinTransactionEntity, AdminSessionEntity, SlotSettingsEntity, SpinLogEntity, AccessTokenEntity, User, UserEntity } from './data-source';
+import { MAX_SYMBOL_WEIGHT, SLOT_SYMBOLS } from './slot-engine';
 
 export const ADMIN_SESSION_MAX_AGE = 2 * 60 * 60 * 1000;
 export const isTokenSecret = (value: string) => /^[A-Za-z0-9_-]{43}$/.test(value);
@@ -54,6 +55,31 @@ export class AdminService {
       await manager.insert(AdminSessionEntity, { token: sha256(token), user_id: current.id, auth_version: current.admin_auth_version, expires_at: new Date(Date.now() + ADMIN_SESSION_MAX_AGE) });
     });
     return token;
+  }
+
+  async slotSettings() {
+    const { weights, version } = await this.dataSource.manager.findOneByOrFail(SlotSettingsEntity, { id: 1 });
+    const total = SLOT_SYMBOLS.reduce((sum, s) => sum + weights[s.id], 0);
+    return { weights, version, total, symbols: SLOT_SYMBOLS, maxWeight: MAX_SYMBOL_WEIGHT };
+  }
+
+  async updateSlotSettings(actor: User, body: RequestBody) {
+    const version = readInteger(body.version, '設定のバージョン');
+    const reason = readText(body.reason, '変更理由', 300);
+    const weights = Object.fromEntries(SLOT_SYMBOLS.map(s => [s.id, readInteger(body[s.id], s.name + 'の重み', 0, MAX_SYMBOL_WEIGHT)]));
+    if (!Object.values(weights).some(value => value > 0)) return invalidInput('少なくとも1つの絵柄の重みを1以上にしてください。');
+    await runTransactionWithRetry(this.dataSource, async manager => {
+      const admin = await findUserForUpdate(manager, actor.id);
+      if (!admin.is_admin || admin.is_guest || admin.is_suspended || admin.admin_auth_version !== actor.admin_auth_version) {
+        return throwHttpError(403, 'FORBIDDEN', '管理者でログインしてください。');
+      }
+      const current = await manager.findOneOrFail(SlotSettingsEntity, { where: { id: 1 }, lock: { mode: 'pessimistic_write' } });
+      if (current.version !== version) return throwHttpError(409, 'STALE_SETTINGS', '別の操作で設定が変更されました。最新の値を表示しています。');
+      if (SLOT_SYMBOLS.every(s => weights[s.id] === current.weights[s.id])) return invalidInput('重みが変更されていません。');
+      await manager.update(SlotSettingsEntity, 1, { version: version + 1, weights });
+      await recordAdminAction(manager, admin.id, admin.id, 'slot_weights_updated', reason,
+        { version: version + 1, before: current.weights, after: weights });
+    });
   }
 
   async directory(query: Request['query']) {

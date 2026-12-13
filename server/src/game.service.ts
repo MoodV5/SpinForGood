@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
 import { assertPlayerIsActive, throwHttpError, findUserForUpdate, runTransactionWithRetry } from './auth.service';
-import { CoinTransactionEntity, ProjectEntity, Spin, SpinLogEntity, User, UserEntity } from './data-source';
+import { CoinTransactionEntity, ProjectEntity, SlotSettingsEntity, Spin, SpinLogEntity, User, UserEntity } from './data-source';
 
 import { calculateSpin } from './slot-engine';
 
@@ -31,7 +31,8 @@ export class GameService {
       const project = await manager.findOneBy(ProjectEntity, { id: projectId, is_active: true });
       if (!project) return throwHttpError(422, 'PROJECT_UNAVAILABLE', 'この支援先は現在選択できません。');
       if (user.coins < bet) return throwHttpError(422, 'INSUFFICIENT_COINS', 'コインが足りません。');
-      const result = calculateSpin(bet, project.return_percent);
+      const rules = await manager.findOneByOrFail(SlotSettingsEntity, { id: 1 });
+      const result = calculateSpin(bet, project.return_percent, undefined, rules.weights);
       user.coins += result.payout - bet;
       user.total_spins++;
       user.total_wins += Number(result.isWin);
@@ -40,7 +41,7 @@ export class GameService {
       await manager.save(UserEntity, user);
       await manager.insert(SpinLogEntity, { user_id: userId, project_id: projectId, request_id: requestId, sequence: user.total_spins,
         bet, raw_payout: result.rawPayout, payout: result.payout, donation: result.donationAmount, return_percent: project.return_percent,
-        rules_version: 1, project_name: project.name, result });
+        rules_version: rules.version, project_name: project.name, result });
       await manager.insert(CoinTransactionEntity, { user_id: userId, request_id: requestId, type: 'spin', amount: result.payout - bet, balance_after: user.coins });
       return { result, snapshot: await this.snapshot(user, manager) };
     });

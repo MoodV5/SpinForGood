@@ -1,0 +1,49 @@
+<div class="page-heading">
+  <h1>スロット設定</h1>
+  <p class="lead">保存すると、このサーバーで遊ぶ全ユーザーの次のスピンから反映されます。</p>
+</div>
+<form method="post" action="/admin/slots" id="slot-settings" class="slot-settings">
+  <input type="hidden" name="csrf" value="<%= csrf %>">
+  <input type="hidden" name="version" value="<%= version %>">
+  <section class="panel">
+    <div class="panel-heading"><h2>絵柄の出現確率</h2><span class="count-badge">設定 #<%= version %></span></div>
+    <p class="slot-copy">2個・3個揃いで、どの絵柄が揃うかを調整します。重みの合計を100にすると、入力値がそのまま割合（%）になります。</p>
+    <table class="slot-table">
+      <thead><tr><th>絵柄</th><th>現在</th><th>重み</th><th>変更後</th></tr></thead>
+      <tbody>
+        <% for (const symbol of symbols) { const value = weights[symbol.id]; %>
+          <tr>
+            <td><label for="weight-<%= symbol.id %>"><span aria-hidden="true"><%= symbol.emoji %></span><%= symbol.name %></label></td>
+            <td><%= Number((value * 100 / total).toFixed(3)) %>%</td>
+            <td><input id="weight-<%= symbol.id %>" name="<%= symbol.id %>" type="number" inputmode="numeric"
+              value="<%= value %>" data-standard="<%= symbol.probability %>" min="0" max="<%= maxWeight %>" step="1" required></td>
+            <td><output for="weight-<%= symbol.id %>">—</output><progress aria-hidden="true" max="100" value="0"></progress></td>
+          </tr>
+        <% } %>
+      </tbody>
+    </table>
+    <div class="slot-actions">
+      <strong>重み合計　<span id="weight-total"><%= total %></span></strong>
+      <button type="button" class="button" id="standard-weights" hidden>標準値を入力</button>
+      <button type="reset" class="button">編集を取り消す</button>
+    </div>
+    <noscript><p class="slot-copy">変更後の割合をプレビューするには、JavaScriptを有効にしてください。</p></noscript>
+  </section>
+  <div class="stack">
+    <section class="panel form-panel">
+      <h2>設定の保存</h2>
+      <div class="stack">
+        <p class="slot-status" id="slot-status" role="status">各絵柄に0〜<%= count(maxWeight) %>の整数を入力してください。</p>
+        <label>変更理由<input name="reason" maxlength="300" placeholder="例　セブンの割合を調整" required></label>
+        <button type="submit" class="button primary">変更を保存</button>
+        <a class="detail-link" href="/admin/activity">操作履歴を確認</a>
+      </div>
+    </section>
+    <section class="panel form-panel">
+      <h2>抽選の仕組み</h2>
+      <p>当選率、2個・3個揃いの比率、配当倍率は変わりません。セブンを100%にしても、毎回777が揃うわけではありません。</p>
+      <p class="form-note">重みが0の絵柄は揃いません。重みのある絵柄が足りない場合は、外れや2個揃いの残りの枠に、重みが0の絵柄も表示されます。</p>
+    </section>
+  </div>
+</form>
+<script src="/slot-settings.js" defer></script>
