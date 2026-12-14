@@ -1,4 +1,4 @@
-﻿import React from 'react';
+import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -9,6 +9,7 @@ import { ProjectSelectScreen } from '../screens/ProjectSelectScreen';
 import { SlotScreen } from '../screens/SlotScreen';
 import { ReportScreen } from '../screens/ReportScreen';
 import { MapScreen } from '../screens/MapScreen';
+import { ClubScreen } from '../screens/ClubScreen';
 import { AccountScreen } from '../screens/AccountScreen';
 import { COLORS, FONTS } from '../constants/theme';
 import type { MainTabParamList, RootStackParamList } from './types';
@@ -40,6 +41,10 @@ const TabNavigator: React.FC = () => {
       title: 'プロジェクト',
       tabBarIcon: ({ focused, color }) => <TabIcon name={focused ? 'earth' : 'earth-outline'} color={color} focused={focused} />,
     }} />
+    <Tab.Screen name="Club" component={ClubScreen} options={{
+      title: 'マイページ',
+      tabBarIcon: ({ focused, color }) => <TabIcon name={focused ? 'person-circle' : 'person-circle-outline'} color={color} focused={focused} />,
+    }} />
   </Tab.Navigator>;
 };
 
@@ -57,7 +62,7 @@ export const AppNavigator: React.FC = () => (
 
 const styles = StyleSheet.create({
   tabBar: { backgroundColor: COLORS.carbon, borderTopColor: COLORS.indigo, borderTopWidth: 3, paddingTop: 6 },
-  tabBarLabel: { fontSize: 12, lineHeight: 19, fontWeight: '700', fontFamily: FONTS.ui },
+  tabBarLabel: { fontSize: 11, lineHeight: 19, fontWeight: '700', fontFamily: FONTS.ui },
   icon: { width: 48, height: 28, alignItems: 'center', justifyContent: 'center', borderRadius: 4 },
   iconActive: { backgroundColor: COLORS.indigo },
 });

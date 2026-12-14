@@ -1,0 +1,56 @@
+<div class="page-heading"><h1>運営ダッシュボード</h1><p class="lead">仮想コインのデモ環境　／　日本時間</p></div>
+<div class="stats-grid">
+  <% for (const [key,label] of Object.entries({users:'ユーザー数',coins:'流通コイン',spins:'累計スピン',donated:'累計支援コイン'})) { %>
+    <div class="stat-card"><div class="stat-label"><%= label %></div><div class="stat-value"><%= count(Number(stats[key])) %></div></div>
+  <% } %>
+</div>
+<section class="panel form-panel">
+  <h2>直近14日間のプレイ状況</h2>
+  <div class="table-scroll"><table><thead><tr><th>プレイ日</th><th>利用者</th><th>スピン</th><th>支援額</th></tr></thead><tbody>
+  <% for (const d of daily) { %><tr><td><%= d.day %></td><td><%= d.players %></td><td><%= d.spins %></td><td><%= count(Number(d.donated)) %></td></tr><% } %>
+  </tbody></table></div>
+  <% if (!daily.length) { %>期間内のプレイはありません。<% } %>
+</section>
+<div class="edit-grid">
+<section class="panel form-panel"><h2>お知らせ・共同イベント</h2>
+<form method="post" action="/admin/console" class="stack">
+  <input type="hidden" name="csrf" value="<%= csrf %>"><input type="hidden" name="version" value="<%= version %>">
+  <input type="hidden" name="operation" value="publish">
+  <label>お知らせ<textarea name="notice" maxlength="600"><%= rules.notice %></textarea></label>
+  <label>協賛バナー（空欄で非表示）<input name="sponsor" value="<%= rules.sponsor %>" maxlength="80"></label>
+  <label>共同イベント名（空欄で終了）<input name="event" value="<%= rules.event %>" maxlength="80"></label>
+  <label>目標コイン<input type="number" min="1" max="1000000000" name="goal" value="<%= rules.goal %>" required></label>
+  <label class="checkbox-label"><input type="checkbox" name="restart" value="1">今から新しく集計する</label>
+  <strong>プレゼント配布中　<%= rules.gift ? rules.giftName + '・' + rules.gift + '枚' : 'なし' %></strong>
+  <label>配布名<input name="giftName" maxlength="80"></label>
+  <label>配布コイン<input name="gift" type="number" min="1" max="10000"></label>
+  <label class="checkbox-label"><input type="checkbox" name="distribute" value="1">新たに全員へ配布する（前の配布は終了）</label>
+  <label class="checkbox-label"><input type="checkbox" name="stopGift" value="1">現在の配布を終了する</label>
+  <label class="checkbox-label"><input type="checkbox" name="maintenance" value="1" <%= rules.maintenance ? 'checked' : '' %>>メンテナンス中にする（スピン停止）</label>
+  <label>変更理由<input name="reason" maxlength="300" required></label>
+  <button class="button primary">運営設定を公開</button>
+</form></section>
+<section class="panel form-panel"><h2>支援先管理</h2>
+<p class="form-note">当選率を空欄にすると寄付率に応じて自動計算します。変更後はアプリのデータを更新してください。</p>
+<% for (const p of [...projects, {}]) { %>
+<details><summary><%= p.id ? (p.is_active ? '公開中' : '非公開') + '　' + p.name : '＋ 支援先を追加' %></summary>
+<form class="stack" method="post" action="/admin/console">
+  <input type="hidden" name="csrf" value="<%= csrf %>"><input type="hidden" name="version" value="<%= version %>">
+  <input type="hidden" name="operation" value="project"><input type="hidden" name="id" value="<%= p.id || 0 %>">
+  <label>名称<input name="name" value="<%= p.name %>" maxlength="80" required></label>
+  <label>国<input name="country" value="<%= p.country %>" maxlength="40" required></label>
+  <label>地域<input name="region" value="<%= p.region %>" maxlength="40" required></label>
+  <label>概要・支援の必要性<textarea name="description" required maxlength="1000"><%= p.description %></textarea></label>
+  <label>写真のHTTPS URL<input type="url" name="photo" value="<%= p.info?.photo %>"></label>
+  <label>活動報告<textarea name="report" maxlength="1000"><%= p.info?.report %></textarea></label>
+  <label>支援の換算単位（例　苗木1本）<input name="unit" value="<%= p.info?.unit %>"></label>
+  <label>1単位のコイン数<input type="number" name="cost" value="<%= p.info?.cost ?? 100 %>" min="1" required></label>
+  <label>目標<input name="goal" type="number" min="1" value="<%= p.goal %>" required></label>
+  <label>寄付率（%）<input name="donation" type="number" min="0" max="100" value="<%= p.id ? 100-p.return_percent : 50 %>" required></label>
+  <label>当選率（%）<input name="win" type="number" min="0" max="100" value="<%= p.info?.win %>"></label>
+  <label class="checkbox-label"><input type="checkbox" name="active" value="1" <%= p.is_active ? 'checked' : '' %>>公開する</label>
+  <label>変更理由<input name="reason" maxlength="300" required></label>
+  <button class="button primary">支援先を保存</button>
+</form>
+</details><% } %>
+</section></div>

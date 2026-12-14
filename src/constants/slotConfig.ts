@@ -10,18 +10,19 @@ export interface SlotSymbol {
 }
 
 export const SLOT_SYMBOLS: SlotSymbol[] = [
-  { id: 'cherry', emoji: '🍒', name: 'チェリー', probability: 0, multiplier: 3, color: '#FF4444' },
-  { id: 'lemon', emoji: '🍋', name: 'レモン', probability: 0, multiplier: 5, color: '#FFD700' },
-  { id: 'bell', emoji: '🔔', name: 'ベル', probability: 0, multiplier: 10, color: '#DAA520' },
-  { id: 'diamond', emoji: '💎', name: 'ダイヤ', probability: 0, multiplier: 40, color: '#00BFFF' },
-  { id: 'seven', emoji: '7️⃣', name: 'セブン', probability: 100, multiplier: 100, color: '#FF0000' },
+  { id: 'cherry', emoji: '🍒', name: 'チェリー', probability: 25, multiplier: 3, color: '#FF4444' },
+  { id: 'lemon', emoji: '🍋', name: 'レモン', probability: 22, multiplier: 5, color: '#FFD700' },
+  { id: 'bell', emoji: '🔔', name: 'ベル', probability: 18, multiplier: 10, color: '#DAA520' },
+  { id: 'diamond', emoji: '💎', name: 'ダイヤ', probability: 8, multiplier: 40, color: '#00BFFF' },
+  { id: 'seven', emoji: '7️⃣', name: 'セブン', probability: 3, multiplier: 100, color: '#FF0000' },
 ];
 
 /** Default bet amount */
 export const DEFAULT_BET = 10;
 
 /** Available bet amounts */
-export const BET_OPTIONS = [10, 25, 50, 100];
+import { defaultRules } from '../../server/src/arcade';
+export const BET_OPTIONS = defaultRules.bets;
 
 /** Starting coin balance for new users */
 export const INITIAL_COINS = 1000;

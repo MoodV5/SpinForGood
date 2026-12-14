@@ -2,12 +2,15 @@ import type { GameState } from './gameState';
 import type { DonationProject, RankingEntry } from './mockData';
 import type { SpinResult } from './slotEngine';
 
-export interface PlayerProfile { id: number; name: string; email: string | null; isGuest: boolean }
+export interface PlayerProfile { isAdmin?: boolean; id: number; name: string; email: string | null; isGuest: boolean }
+import type { Rules } from '../../server/src/arcade';
 export interface ApiSnapshot {
+  rules?: Rules; weights?: Record<string,number>; day?: string; eventTotal?: number;
+  friendCode?: string; friends?: {id:number;name:string;avatar:string;total:number;title:string}[];
   profile: PlayerProfile; version: number; state: GameState; projects: DonationProject[];
   rankings: RankingEntry[]; history: { date: string; amount: number }[];
 }
-interface PendingAction { requestId: string; type: 'spin' | 'refill'; ownerId?: number; bet?: number; projectId?: string }
+interface PendingAction { requestId: string; type: 'spin' | 'refill'; ownerId?: number; free?: boolean; bet?: number; projectId?: string }
 interface SavedSession { token: string; installationKey: string; userId?: number }
 interface Credential { token: string; userId: number }
 interface KeyValueStore { getItem(key: string): Promise<string | null>; setItem(key: string, value: string): Promise<unknown> }
@@ -98,10 +101,10 @@ export function createGameApi({ baseUrl, store, uuid, transport = fetch }: {
     })().finally(() => { loading = null; });
     return loading;
   }
-  async function mutate(type: PendingAction['type'], fields: Pick<PendingAction, 'bet' | 'projectId'> = {}) {
+  async function mutate(type: PendingAction['type'], fields: Pick<PendingAction, 'bet' | 'projectId' | 'free'> = {}) {
     const raw = await store.getItem(`${key}.pending`);
     const pending: PendingAction | null = raw ? JSON.parse(raw) : null;
-    if (pending && (pending.type !== type || pending.bet !== fields.bet || pending.projectId !== fields.projectId)) {
+    if (pending && (pending.type !== type || Boolean(pending.free) !== Boolean(fields.free) || pending.bet !== fields.bet || pending.projectId !== fields.projectId)) {
       throw new GameApiError('前の操作の結果を確認するため、プレイデータを更新してください。', 0, 'PENDING_ACTION');
     }
     const action: PendingAction = pending ?? { requestId: uuid(), type, ownerId: session?.userId, ...fields };
@@ -141,7 +144,19 @@ export function createGameApi({ baseUrl, store, uuid, transport = fetch }: {
       await readSession();
       return session?.token ? load() : null;
     },
-    spin: (bet: number, projectId: string) => mutate('spin', { bet, projectId }),
+    spin: (bet: number, projectId: string, free = false) => mutate('spin', { bet, projectId, ...(free ? {free:true} : {}) }),
+    async arcade(action: string, value: string, version: number) {
+      if (await store.getItem(`${key}.pending`)) throw new GameApiError('先にプレイデータを更新してください。');
+      return hydrate(await request<ApiSnapshot>('/me/arcade',{ action,value,version }));
+    },
+    async rankings(period:string) { return (await request<{data:RankingEntry[]}>('/rankings?period='+period)).data; },
+    async recovery(password:string) { return (await request<{code:string}>('/auth/recovery',{password})).code; },
+    reset: (email:string, code:string,password:string,confirmation:string) => request('/auth/reset',{email,code,password,password_confirmation:confirmation},false),
+    providers: () => request<string[]>('/auth/providers',undefined,false),
+    async social(code:string) {
+      await readSession();
+      return acceptCredential(await request<Credential>('/auth/exchange',{code},false));
+    },
     refill: () => mutate('refill'),
     async register(name: string, email: string, password: string, confirmation = password) {
       await request('/auth/register', { name, email, password, password_confirmation: confirmation });

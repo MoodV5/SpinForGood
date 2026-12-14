@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import type { Player, Rules, ProjectInfo } from './arcade';
 import { config } from 'dotenv';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -8,16 +9,18 @@ config({ path: resolve(__dirname, '../.env'), quiet: true });
 
 type EntityTimestamps = { created_at: Date; updated_at: Date };
 export type User = EntityTimestamps & {
+  arcade?: Player; friend_code?: string; recovery?: string | null; external_id?: string;
   id: number; name: string; email: string | null; password: string | null; email_verified_at: Date | null;
   installation_hash: string | null; is_guest: boolean; is_admin: boolean; is_suspended: boolean;
   coins: number; total_spins: number; total_wins: number; total_donated: number; version: number; admin_auth_version: number;
 };
 export type Project = EntityTimestamps & {
+  info?: ProjectInfo;
   id: number; name: string; country: string; region: string; description: string; emoji: string; flag: string;
   goal: number; initial_amount: number; return_percent: number; luck_stars: number; is_active: boolean;
 };
 export type SpinResult = {
-  reels: number[]; symbols: { id: string; emoji: string; name: string; probability: number; multiplier: number; color: string }[];
+  free?: boolean; reels: number[]; symbols: { id: string; emoji: string; name: string; probability: number; multiplier: number; color: string }[];
   isWin: boolean; matchCount: number; rawPayout: number; payout: number; donationAmount: number;
 };
 export type Spin = EntityTimestamps & {
@@ -28,11 +31,11 @@ export type Credit = EntityTimestamps & { id: number; user_id: number; request_i
 export type Token = EntityTimestamps & { id: number; tokenable_type: string; tokenable_id: number; name: string; token: string; expires_at: Date | null };
 export type Audit = EntityTimestamps & { id: number; admin_id: number; user_id: number; action: string; reason: string; details: object };
 export type Session = { token: string; user_id: number; auth_version: number; expires_at: Date };
-export type SlotSettings = { id: number; version: number; weights: Record<string, number> };
+export type SlotSettings = { rules?: Rules; id: number; version: number; weights: Record<string, number> };
 
 export const SlotSettingsEntity = new EntitySchema<SlotSettings>({
   name: 'SlotSettings', tableName: 'slot_settings',
-  columns: { id: { type: Number, primary: true }, version: { type: Number, unsigned: true }, weights: { type: 'json' } },
+  columns: { id: { type: Number, primary: true }, version: { type: Number, unsigned: true }, weights: { type: 'json' }, rules: { type: 'json', nullable: true } },
 });
 
 const id = { type: 'bigint', unsigned: true, primary: true, generated: 'increment' } as const;
@@ -56,6 +59,8 @@ class TimestampDefaults implements EntitySubscriberInterface {
 export const UserEntity = new EntitySchema<User>({
   name: 'User', tableName: 'users',
   columns: {
+    arcade: { type: 'json', nullable: true }, friend_code: { type: String, nullable: true, unique: true },
+    recovery: { type: String, nullable: true, select: false }, external_id: { type: String, nullable: true, select: false, unique: true },
     id, name: { type: String }, email: { type: String, nullable: true, unique: true }, password: { type: String, nullable: true, select: false },
     email_verified_at: { type: 'timestamp', nullable: true }, installation_hash: { type: String, length: 64, nullable: true, unique: true, select: false },
     is_guest: { type: Boolean, default: true }, is_admin: { type: Boolean, default: false }, is_suspended: { type: Boolean, default: false },
@@ -64,7 +69,7 @@ export const UserEntity = new EntitySchema<User>({
 });
 export const ProjectEntity = new EntitySchema<Project>({
   name: 'Project', tableName: 'projects',
-  columns: { id, name: { type: String }, country: { type: String }, region: { type: String }, description: { type: 'text' }, emoji: { type: String },
+  columns: { id, info: { type: 'json', nullable: true }, name: { type: String }, country: { type: String }, region: { type: String }, description: { type: 'text' }, emoji: { type: String },
     flag: { type: String }, goal: count, initial_amount: count, return_percent: { type: 'tinyint', unsigned: true },
     luck_stars: { type: 'tinyint', unsigned: true }, is_active: { type: Boolean, default: true }, ...dates },
 });
@@ -163,13 +168,41 @@ export class SlotSettings1760000000001 implements MigrationInterface {
     ) ${tableOptions}`);
     // Preserve the pre-migration distribution, including on a retry after creating the table.
     await db.query(`INSERT INTO slot_settings (id, version, weights)
-      VALUES (1, 1, '{"cherry":0,"lemon":0,"bell":0,"diamond":0,"seven":100}')
+      VALUES (1, 1, '{"cherry":25,"lemon":22,"bell":18,"diamond":8,"seven":3}')
       ON DUPLICATE KEY UPDATE id = id`);
   }
 
   async down(): Promise<void> {
     throw new Error('Slot settings contain administrator changes and cannot be automatically dropped.');
   }
+}
+
+export class RestoreSlotWeights1760000000002 implements MigrationInterface {
+  async up(db: QueryRunner): Promise<void> {
+    // Only undo the seven-only test distribution. Preserve other administrator edits.
+    await db.query(`UPDATE slot_settings
+      SET weights = '{"cherry":25,"lemon":22,"bell":18,"diamond":8,"seven":3}', version = version + 1
+      WHERE id = 1 AND weights = CAST('{"cherry":0,"lemon":0,"bell":0,"diamond":0,"seven":100}' AS JSON)`);
+  }
+
+  async down(): Promise<void> {
+    throw new Error('Cannot safely restore previous slot weights after administrator edits.');
+  }
+}
+
+export class Arcade1760000000003 implements MigrationInterface {
+  async up(db: QueryRunner) {
+    for (const [table, key, type] of [
+      ['users','arcade','JSON'], ['users','friend_code','VARCHAR(24) UNIQUE'], ['users','recovery','CHAR(64)'],
+      ['users','external_id','CHAR(64) UNIQUE'], ['projects','info','JSON'], ['slot_settings','rules','JSON'],
+    ]) {
+      if (!await db.hasColumn(table, key)) await db.query('ALTER TABLE ' + table + ' ADD COLUMN ' + key + ' ' + type);
+    }
+    await db.query(`CREATE TABLE IF NOT EXISTS login_codes (
+      digest CHAR(64) PRIMARY KEY, identity_hash CHAR(64) NOT NULL, expires_at DATETIME NOT NULL, INDEX(expires_at)
+    ) ${tableOptions}`);
+  }
+  async down(): Promise<void> { throw new Error('Player progress cannot be dropped automatically.'); }
 }
 
 export function getDataSourceOptions(): DataSourceOptions {
@@ -182,6 +215,7 @@ export function getDataSourceOptions(): DataSourceOptions {
     ssl: ca ? { ca: readFileSync(ca), rejectUnauthorized: true, verifyIdentity: true } : undefined,
     extra: { allowPublicKeyRetrieval: !ca && ['127.0.0.1', 'localhost', '::1'].includes(host) },
     entities: [UserEntity, ProjectEntity, SpinLogEntity, CoinTransactionEntity, AccessTokenEntity, AdminAuditLogEntity, AdminSessionEntity, SlotSettingsEntity], subscribers: [TimestampDefaults],
-    synchronize: false, migrations: [Baseline1760000000000, SlotSettings1760000000001], migrationsTableName: 'nest_migrations', migrationsTransactionMode: 'none',
+    synchronize: false, migrations: [Baseline1760000000000, SlotSettings1760000000001, RestoreSlotWeights1760000000002, Arcade1760000000003],
+    migrationsTableName: 'nest_migrations', migrationsTransactionMode: 'none',
   };
 }

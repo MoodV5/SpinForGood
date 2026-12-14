@@ -17,6 +17,7 @@ function getRandomSymbolIndex(weights: number[], randomNumber: () => number): nu
 }
 
 export interface SpinResult {
+  free?: boolean;
   reels: number[];        // 3 symbol indices (one per reel)
   symbols: SlotSymbol[];  // the actual symbol objects
   isWin: boolean;

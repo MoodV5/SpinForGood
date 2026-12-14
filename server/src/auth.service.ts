@@ -167,6 +167,45 @@ export class AuthService {
     });
   }
 
+  async exchange(value:unknown) {
+    const digest = sha256(readText(value,'ログインコード',64));
+    return runTransactionWithRetry(this.dataSource, async manager => {
+      const [row] = await manager.query('SELECT identity_hash FROM login_codes WHERE digest=? AND expires_at>UTC_TIMESTAMP() FOR UPDATE',[digest]);
+      if (!row) return invalidInput('ログインコードが無効です。');
+      await manager.query('DELETE FROM login_codes WHERE digest=?',[digest]);
+      const users = manager.getRepository(UserEntity);
+      const existing = await users.findOne({where:{external_id:row.identity_hash},lock:{mode:'pessimistic_write'}});
+      const user = existing ?? await createPlayer(manager,{name:'プレイヤー',is_guest:false,external_id:row.identity_hash});
+      assertPlayerIsActive(user);
+      return this.issue(manager,user,'mobile');
+    });
+  }
+
+  async recovery(id:number, password:unknown) {
+    const current = readText(password,'パスワード',128,false);
+    return runTransactionWithRetry(this.dataSource, async manager => {
+      const user = await findUserForUpdate(manager,id,true);
+      assertPlayerIsActive(user);
+      if (user.is_guest || user.is_admin || !await verifyPassword(current,user.password)) return invalidInput('一般アカウントの現在のパスワードを確認してください。');
+      const code = generateTokenSecret();
+      await manager.update(UserEntity,id,{ recovery:sha256(code) });
+      return {code};
+    });
+  }
+
+  async reset(body:RequestBody) {
+    const email = readEmailAddress(body.email);
+    const recovery = sha256(readText(body.code,'復旧コード',64));
+    const password = await hashPassword(validateNewPassword(body.password,body.password_confirmation));
+    return runTransactionWithRetry(this.dataSource, async manager => {
+      const user = await manager.findOne(UserEntity,{ where:{email,recovery,is_guest:false,is_admin:false,is_suspended:false},lock:{mode:'pessimistic_write'} });
+      if (!user) return invalidInput('メールアドレスまたは復旧コードが無効です。');
+      await manager.update(UserEntity,user.id,{recovery:null,password,version:user.version+1});
+      await manager.delete(AccessTokenEntity,{tokenable_type:LARAVEL_USER_TOKEN_TYPE,tokenable_id:user.id});
+      return {ok:true};
+    });
+  }
+
   async logout(user: User, token: Token) {
     return runTransactionWithRetry(this.dataSource, async manager => {
       const current = await findUserForUpdate(manager, user.id);

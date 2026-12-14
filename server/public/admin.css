@@ -181,7 +181,7 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--carbon);
 @media (max-width: 1080px) {
   .sidebar { position: static; width: 100%; flex-direction: row; align-items: center; flex-wrap: wrap; justify-content: space-between; padding: 14px 16px; border: 0 }
   .sidebar-label,.sidebar-bottom { display: none }
-  .sidebar-nav { grid-template-columns: repeat(4,1fr) }
+  .sidebar-nav { grid-template-columns: repeat(5,1fr) }
   .nav-link { gap: 8px }
   .app-shell { margin: 0 }
   .topbar { background: var(--chrome); color: var(--carbon); padding: 6px 16px; border-bottom-color: var(--indigo) }
@@ -213,7 +213,8 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--carbon);
   .slot-actions strong { flex-basis: 100% }
   .slot-actions button { flex: 1; padding-inline: 4px }
   .sidebar { justify-content: center }
-  .sidebar-nav { width: 100%; gap: 4px }
+  .sidebar-nav { width: 100%; gap: 4px; grid-template-columns: repeat(3,1fr) }
+  .sidebar-nav a:first-child { grid-column:span 2 }
   .nav-link { padding: 6px 2px; justify-content: center; font-size: 12px }
   .nav-link.active::after { display: none }
   .main-content { padding: 12px }

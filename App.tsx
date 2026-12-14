@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { DefaultTheme, NavigationContainer } from '@react-navigation/native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { Preferences } from './src/context/Preferences';
 import { GameProvider } from './src/context/GameContext';
 import { AppNavigator } from './src/navigation/TabNavigator';
 import { SoundManager } from './src/services/soundManager';
@@ -21,11 +22,11 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <StatusBar style="light" />
-      <GameProvider>
+      <Preferences><GameProvider>
         <NavigationContainer theme={navigationTheme}>
           <AppNavigator />
         </NavigationContainer>
-      </GameProvider>
+      </GameProvider></Preferences>
     </SafeAreaProvider>
   );
 }

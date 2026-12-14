@@ -19,9 +19,52 @@ const { getDonationHistory } = require('../src/services/donationHistory.ts');
 const { DONATION_PROJECTS } = require('../src/services/mockData.ts');
 const { SLOT_SYMBOLS, BET_OPTIONS, VISIBLE_SYMBOLS } = require('../src/constants/slotConfig.ts');
 
+const { newPlayer, arcadeAction, achievements, jstDay, defaultRules } = require('../server/src/arcade.ts');
 const project = DONATION_PROJECTS[0];
 const jackpot = () => spin(10, project.selfReturnRate, () => 0);
 const miss = () => spin(10, project.selfReturnRate, () => 0.99);
+
+test('offline bonus, free spin and daily budget survive saving without double spending', () => {
+  const date = new Date('2026-12-13T14:59:00Z');
+  const initial = { ...createInitialState(), player:{...newPlayer(),budget:10} };
+  const state = applySpin(initial,10,project,jackpot(),date);
+  assert.equal(state.player.bonus,1);
+  assert.equal(initial.player.bonus,0);
+  assert.throws(()=>applySpin(state,10,project,miss(),date));
+  const choose = () => arcadeAction(state.player,'bonus','1',defaultRules,jstDay(),[],[],()=>0);
+  choose();
+  assert.throws(choose);
+  const next = applySpin(state,10,project,{...jackpot(),free:true},date);
+  assert.equal(next.player.free,1);
+  assert.equal(next.player.bonus,0);
+  assert.equal(next.player.spent,10);
+  assert.equal(next.slotLogs[0].bet,0);
+  assert.equal(next.coins,state.coins+jackpot().payout);
+  assert.equal(next.player.collection.length,1);
+  assert.deepEqual(deserializeGame(serializeGame(next)),next);
+  assert.equal(jstDay(date.getTime()+60000),'2026-12-14');
+  assert.equal(applySpin(next,10,project,miss(),new Date(date.getTime()+60000)).player.spent,10);
+});
+
+test('shop ownership, login rewards and unlocks are checked by the shared rules',()=>{
+  const player=newPlayer();
+  const act=(key,value='')=>arcadeAction(player,key,value,defaultRules,'2026-12-14',['1'],[true],Math.random);
+  assert.equal(act('login'),100);
+  assert.throws(()=>act('login'));
+  assert.throws(()=>act('mission'));
+  act('read','1');
+  assert.equal(act('mission'),50);
+  assert.throws(()=>act('mission'));
+  assert.throws(()=>act('avatar','👑'));
+  act('buy','premium');
+  act('avatar','👑');
+  assert.equal(player.credit,1000);
+  assert.throws(()=>act('buy','premium'));
+  assert.throws(()=>act('skin','gold'));
+  assert.equal(act('buy','coins'),500);
+  assert.equal(player.credit,900);
+  assert.deepEqual(achievements({...player,collection:['seven3']},1000,['1'],{'1':1000}),[true,true,true,true,false,true]);
+});
 
 test('new players start with 1,000 coins and empty history', () => {
   const state = createInitialState();

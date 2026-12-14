@@ -12,7 +12,9 @@ import { useReducedMotion } from './ArcadeUI';
 import { SoundManager } from '../services/soundManager';
 
 interface SlotReelProps {
+  speed: number;
   targetIndex: number;
+  highlight: boolean;
   isSpinning: boolean;
   reelIndex: number;
   onStopped: () => void;
@@ -20,7 +22,7 @@ interface SlotReelProps {
   reelWidth?: number;
 }
 
-export const SlotReel: React.FC<SlotReelProps> = ({ targetIndex, isSpinning, reelIndex, onStopped, symbolSize = SYMBOL_SIZE, reelWidth = SYMBOL_SIZE + 20 }) => {
+export const SlotReel: React.FC<SlotReelProps> = ({ speed, targetIndex, highlight, isSpinning, reelIndex, onStopped, symbolSize = SYMBOL_SIZE, reelWidth = SYMBOL_SIZE + 20 }) => {
   const scrollY = useRef(new Animated.Value(0)).current;
   const reducedMotion = useReducedMotion();
   const [strip, setStrip] = useState<number[]>(() => {
@@ -35,12 +37,13 @@ export const SlotReel: React.FC<SlotReelProps> = ({ targetIndex, isSpinning, ree
 
   useEffect(() => {
     if (isSpinning && !prevSpinningRef.current) {
-      const newStrip = generateStrip(targetIndex);
+      const fast = reducedMotion || speed === 0;
+      const newStrip = generateStrip(targetIndex, fast ? VISIBLE_SYMBOLS : undefined);
       setStrip(newStrip);
       scrollY.setValue(0);
 
       const totalScroll = (newStrip.length - VISIBLE_SYMBOLS) * symbolSize;
-      const duration = reducedMotion ? 100 + reelIndex * 80 : 1200 + reelIndex * 600;
+      const duration = fast ? 60 + reelIndex * 40 : (1200 + reelIndex * 600) / speed;
 
       Animated.timing(scrollY, {
         toValue: -totalScroll,
@@ -74,7 +77,7 @@ export const SlotReel: React.FC<SlotReelProps> = ({ targetIndex, isSpinning, ree
           locations={[0, 0.5, 1]} style={StyleSheet.absoluteFill} />
       </View>
 
-      <View style={[styles.payline, { top: symbolSize, height: symbolSize }]} pointerEvents="none" />
+      <View style={[styles.payline, highlight && styles.matched, { top: symbolSize, height: symbolSize }]} pointerEvents="none" />
     </View>
   );
 };
@@ -97,6 +100,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
+  matched: { borderWidth: 3, borderTopWidth: 3, borderBottomWidth: 3, borderColor: COLORS.gold, backgroundColor: 'rgba(255,215,0,0.16)' },
   payline: {
     position: 'absolute',
     left: 0,

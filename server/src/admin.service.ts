@@ -4,6 +4,8 @@ import { randomUUID } from 'node:crypto';
 import { DataSource, EntityManager, LessThan } from 'typeorm';
 import { findUserCredentialsByEmail, sha256, isDuplicateKeyError, readEmailAddress, throwHttpError, invalidInput, readInteger, findUserForUpdate, verifyPassword, validateNewPassword, hashPassword, generateTokenSecret, readText, LARAVEL_USER_TOKEN_TYPE, runTransactionWithRetry, readUuid } from './auth.service';
 import { AdminAuditLogEntity, CoinTransactionEntity, AdminSessionEntity, SlotSettingsEntity, SpinLogEntity, AccessTokenEntity, User, UserEntity } from './data-source';
+import { defaultRules, jstDay } from './arcade';
+import { ProjectEntity } from './data-source';
 import { MAX_SYMBOL_WEIGHT, SLOT_SYMBOLS } from './slot-engine';
 
 export const ADMIN_SESSION_MAX_AGE = 2 * 60 * 60 * 1000;
@@ -58,9 +60,10 @@ export class AdminService {
   }
 
   async slotSettings() {
-    const { weights, version } = await this.dataSource.manager.findOneByOrFail(SlotSettingsEntity, { id: 1 });
+    const { weights, version, rules } = await this.dataSource.manager.findOneByOrFail(SlotSettingsEntity, { id: 1 });
     const total = SLOT_SYMBOLS.reduce((sum, s) => sum + weights[s.id], 0);
-    return { weights, version, total, symbols: SLOT_SYMBOLS, maxWeight: MAX_SYMBOL_WEIGHT };
+    const projects = await this.dataSource.manager.find(ProjectEntity, { order: { id:'ASC' } });
+    return { projects, rules: rules ?? defaultRules, weights, version, total, symbols: SLOT_SYMBOLS, maxWeight: MAX_SYMBOL_WEIGHT };
   }
 
   async updateSlotSettings(actor: User, body: RequestBody) {
@@ -75,10 +78,72 @@ export class AdminService {
       }
       const current = await manager.findOneOrFail(SlotSettingsEntity, { where: { id: 1 }, lock: { mode: 'pessimistic_write' } });
       if (current.version !== version) return throwHttpError(409, 'STALE_SETTINGS', '別の操作で設定が変更されました。最新の値を表示しています。');
-      if (SLOT_SYMBOLS.every(s => weights[s.id] === current.weights[s.id])) return invalidInput('重みが変更されていません。');
-      await manager.update(SlotSettingsEntity, 1, { version: version + 1, weights });
+      const before = current.rules ?? defaultRules;
+      const bets = body.bets === undefined ? before.bets : readText(body.bets,'ベット額',100).split(/[,、，\s]+/).map(n => readInteger(n,'ベット額',1,1000)).sort((a,b) => a-b);
+      if (bets.length > 10 || new Set(bets).size !== bets.length) return invalidInput('ベットは重複なしで10種類までです。');
+      const multipliers = SLOT_SYMBOLS.map((s,i) => readInteger(body['mult_'+s.id] ?? before.multipliers[i],s.name+'の倍率',1,999));
+      const rules = { ...before,bets,multipliers };
+      if (SLOT_SYMBOLS.every(s=>weights[s.id]===current.weights[s.id]) && bets.join()===before.bets.join() && multipliers.join()===before.multipliers.join()) {
+        return invalidInput('設定が変更されていません。');
+      }
+      await manager.update(SlotSettingsEntity, 1, { version: version + 1, weights, rules });
       await recordAdminAction(manager, admin.id, admin.id, 'slot_weights_updated', reason,
-        { version: version + 1, before: current.weights, after: weights });
+        { version: version + 1, before: { weights:current.weights,bets:before.bets,multipliers:before.multipliers }, after: { weights,bets,multipliers } });
+    });
+  }
+
+  async consoleData() {
+    const [stats] = await this.dataSource.query(`SELECT COUNT(*) AS users, SUM(coins) AS coins,
+      SUM(total_spins) AS spins, SUM(total_donated) AS donated FROM users`);
+    const daily = await this.dataSource.query(`SELECT DATE_FORMAT(created_at + INTERVAL 9 HOUR, '%Y-%m-%d') AS day,
+      COUNT(DISTINCT user_id) AS players, COUNT(*) AS spins, SUM(donation) AS donated
+      FROM spin_logs WHERE created_at >= ? GROUP BY day ORDER BY day DESC`, [new Date(Date.parse(jstDay()+'T00:00:00+09:00')-13*86400000)]);
+    return { ...await this.slotSettings(), stats, daily };
+  }
+
+  async operate(actor: User, body: RequestBody) {
+    const version = readInteger(body.version, 'バージョン');
+    const reason = readText(body.reason,'変更理由',300);
+    const optional = (key:string, max=300) => body[key] ? readText(body[key],key,max) : '';
+    await runTransactionWithRetry(this.dataSource, async manager => {
+      const admin = await findUserForUpdate(manager,actor.id);
+      if (!admin.is_admin || admin.is_suspended || admin.is_guest || admin.admin_auth_version !== actor.admin_auth_version) return throwHttpError(403,'FORBIDDEN','ログインし直してください。');
+      const current = await manager.findOneOrFail(SlotSettingsEntity,{where:{id:1}, lock:{mode:'pessimistic_write'}});
+      if (current.version !== version) return throwHttpError(409,'STALE','設定を再読み込みしてください。');
+      const before = current.rules ?? defaultRules;
+      const rules = { ...before };
+      let details: object;
+      if (body.operation === 'project') {
+        const id = readInteger(body.id,'支援先',0);
+        const previous = id ? await manager.findOneBy(ProjectEntity,{id}) : null;
+        if (id && !previous) return invalidInput('支援先が見つかりません。');
+        const photo = optional('photo',1000);
+        if (photo && (!URL.canParse(photo) || new URL(photo).protocol !== 'https:')) return invalidInput('写真はHTTPSのURLを指定してください。');
+        const win = body.win === '' ? undefined : readInteger(body.win,'当選率',0,100);
+        const percent = readInteger(body.donation,'寄付率',0,100);
+        const fields = {name:readText(body.name,'名称',80),country:readText(body.country,'国',40),region:readText(body.region,'地域',40),
+          description:readText(body.description,'説明',1000),goal:readInteger(body.goal,'目標',1,1000000000),
+          return_percent:100-percent, is_active:body.active === '1', luck_stars: Math.max(1,Math.ceil((win ?? (10+percent*0.8))/20)),
+          info:{ win, photo, report:optional('report',1000),unit:optional('unit',40),cost:readInteger(body.cost,'換算単価',1,10000000) } };
+        if (previous) await manager.update(ProjectEntity,id,fields);
+        else await manager.insert(ProjectEntity,{ ...fields,flag:'🌍',emoji:'🌱',initial_amount:0 });
+        details = { before:previous, after:fields };
+      } else if (body.operation === 'publish') {
+        rules.notice = optional('notice',600);
+        rules.sponsor = optional('sponsor',80);
+        rules.maintenance = body.maintenance === '1';
+        rules.event = optional('event',80);
+        rules.goal = readInteger(body.goal,'目標',1,1000000000);
+        if (body.restart === '1') rules.baseline = Number((await manager.query('SELECT SUM(total_donated) AS n FROM users'))[0].n);
+        if (body.distribute === '1') {
+          rules.giftId = randomUUID();
+          rules.giftName = readText(body.giftName,'プレゼント名',80);
+          rules.gift = readInteger(body.gift,'配布数',1,10000);
+        } else if (body.stopGift === '1') { rules.gift = 0; rules.giftId = ''; }
+        details = { before, after:rules };
+      } else return invalidInput('操作を確認してください。');
+      await manager.update(SlotSettingsEntity,1,{ version:version+1,rules });
+      await recordAdminAction(manager,actor.id,actor.id,body.operation === 'project' ? 'project_updated' : 'published',reason,details);
     });
   }
 
@@ -160,7 +225,7 @@ export class AdminService {
           const name = readText(body.name, '表示名', 40);
           const address = user.is_guest ? null : readEmailAddress(body.email);
           if (user.is_guest && body.email) return invalidInput('ゲストのメールアドレスはアプリの新規登録から設定してください。');
-          await manager.update(UserEntity, id, { name, email: address, email_verified_at: user.email === address ? user.email_verified_at : null, version: version + 1 });
+          await manager.update(UserEntity, id, { name, email: address, ...(user.email !== address ? {recovery:null}:{}), email_verified_at: user.email === address ? user.email_verified_at : null, version: version + 1 });
           await recordAdminAction(manager, admin.id, id, 'profile_updated', reason, { before: { name: user.name, email: user.email }, after: { name, email: address } });
         } else if (action === 'status') {
           if (!['0', '1'].includes(String(body.suspended)) || body.confirm_status !== '1') return invalidInput('利用状態を確認してください。');
@@ -204,4 +269,3 @@ export class AdminService {
     if (user.version !== version) invalidInput('データが更新されています。ページを再読み込みしてください。');
   }
 }
-

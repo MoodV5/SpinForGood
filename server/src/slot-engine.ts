@@ -1,7 +1,8 @@
 import { randomInt } from 'node:crypto';
+import { defaultRules, type Rules } from './arcade';
 import type { SpinResult } from './data-source';
 
-export const BET_OPTIONS = [10, 25, 50, 100];
+export const BET_OPTIONS = defaultRules.bets;
 export const MAX_SYMBOL_WEIGHT = 10_000;
 export const SLOT_SYMBOLS = [
   { id: 'cherry', emoji: '🍒', name: 'チェリー', probability: 25, multiplier: 3, color: '#FF4444' },
@@ -12,10 +13,10 @@ export const SLOT_SYMBOLS = [
 ];
 
 export function calculateSpin(bet: number, returnPercent: number, random = () => randomInt(1_000_000_000) / 1_000_000_000,
-  weights?: Record<string, number>): SpinResult {
-  if (!BET_OPTIONS.includes(bet) || !Number.isInteger(returnPercent) || returnPercent < 0 || returnPercent > 100) throw new Error('Invalid spin parameters');
+  weights?: Record<string, number>, rules: Rules = defaultRules, win?: number): SpinResult {
+  if (!rules.bets.includes(bet) || !Number.isInteger(returnPercent) || returnPercent < 0 || returnPercent > 100) throw new Error('Invalid spin parameters');
   const luck = 1 - returnPercent / 100;
-  const symbols = SLOT_SYMBOLS.map(s => ({ ...s, probability: weights ? weights[s.id] : s.probability }));
+  const symbols = SLOT_SYMBOLS.map((s,i) => ({ ...s, multiplier: rules.multipliers[i], probability: weights ? weights[s.id] : s.probability }));
   if (symbols.some(s => !Number.isSafeInteger(s.probability) || s.probability < 0 || s.probability > MAX_SYMBOL_WEIGHT)
     || !symbols.some(s => s.probability > 0)) throw new Error('Invalid symbol weights');
   const choose = (excluded: number[] = []) => {
@@ -29,7 +30,7 @@ export function calculateSpin(bet: number, returnPercent: number, random = () =>
   let reels: number[];
   let matchCount = 0;
   let rawPayout = 0;
-  if (random() < luck * 0.8 + 0.1) {
+  if (random() < (win === undefined ? luck * 0.8 + 0.1 : win / 100)) {
     matchCount = random() < luck * 0.4 ? 3 : 2;
     const first = choose();
     reels = [first, first, first];

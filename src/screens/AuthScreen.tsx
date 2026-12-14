@@ -2,10 +2,12 @@ import React, { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../components/AppText';
 import { ArcadeScreen, PixelHeart, arcadeStyles } from '../components/ArcadeUI';
+import { AccessOptions } from '../components/AccessOptions';
 import { AuthForm, type AuthFields } from '../components/AuthForm';
 import { COLORS, raised, inset } from '../constants/theme';
 
-export function AuthScreen({ onLogin, onRegister, onGuest, notice = '' }: {
+export function AuthScreen({ onLogin, onRegister, onGuest, onSocial, notice = '' }: {
+  onSocial:(code:string)=>Promise<void>;
   onLogin: (email: string, password: string) => Promise<void>;
   onRegister: (name: string, email: string, password: string, confirmation: string) => Promise<void>;
   onGuest: () => Promise<void>; notice?: string;
@@ -39,6 +41,7 @@ export function AuthScreen({ onLogin, onRegister, onGuest, notice = '' }: {
         </View>
         {Boolean(notice) && <Text style={arcadeStyles.note}>{notice}</Text>}
         <AuthForm key={mode} mode={mode} onSubmit={submit} onBusyChange={setBusy} disabled={busy} />
+        {mode==='login' && <AccessOptions login={onSocial}/>}
       </View>
       {Boolean(error) && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
       <Pressable accessibilityRole="button" disabled={busy} onPress={guest} style={styles.guest}>

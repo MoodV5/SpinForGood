@@ -89,8 +89,10 @@ test('sound preparation downloads to the device and waits for every native playe
   let finished = false;
   preparing.then(() => { finished = true; });
   await tick();
-  assert.equal(h.downloads.length, 6);
-  assert.equal(h.players.length, 6);
+  assert.deepEqual(h.downloads.slice().sort(), [
+    'jackpot.wav', 'lever.wav', 'lose.wav', 'spin.wav', 'stop.wav', 'tap.wav', 'triple.wav', 'win.wav',
+  ]);
+  assert.equal(h.players.length, h.downloads.length);
   assert.equal(finished, false);
   assert.equal(h.audio.modes[0].playsInSilentMode, true);
   assert.equal(h.audio.modes[0].allowsRecording, false);
@@ -198,5 +200,6 @@ test('native load errors are reported, cleaned up, and retryable', async t => {
   await tick();
   h.ready();
   await retry;
-  assert.equal(h.players.at(-6).plays, 1);
+  const retriedTap = h.players.find(player => !player.released && player.asset.uri.endsWith('/tap.wav'));
+  assert.equal(retriedTap.plays, 1);
 });

@@ -7,6 +7,8 @@ export const SOUNDS = {
   spin: require('../../assets/sounds/spin.wav'),
   stop: require('../../assets/sounds/stop.wav'),
   win: require('../../assets/sounds/win.wav'),
+  triple: require('../../assets/sounds/triple.wav'),
+  jackpot: require('../../assets/sounds/jackpot.wav'),
   lose: require('../../assets/sounds/lose.wav'),
 };
 
@@ -18,6 +20,7 @@ const subscriptions = new Map<AudioPlayer, { remove(): void }>();
 const pendingLoads = new Map<AudioPlayer, () => void>();
 let initialization: Promise<void> | undefined;
 let generation = 0;
+let volume = 1;
 
 function waitForPlayer(sound: AudioPlayer, name: SoundName): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -44,6 +47,10 @@ function waitForPlayer(sound: AudioPlayer, name: SoundName): Promise<void> {
 }
 
 export const SoundManager = {
+  volume(value:number) {
+    volume = value;
+    for (const sound of Object.values(soundObjects)) if (sound) sound.volume = volume;
+  },
   init(): Promise<void> {
     if (initialization) return initialization;
     const currentGeneration = generation;
@@ -70,7 +77,7 @@ export const SoundManager = {
         soundObjects[name] = sound;
         sound.loop = name === 'spin';
         sound.muted = false;
-        sound.volume = 1;
+        sound.volume = volume;
         await waitForPlayer(sound, name);
       }));
     })();

@@ -8,17 +8,42 @@ import { ArcadeHeader, ArcadeScreen, CabinetDisplay, PixelHeart, SectionHeading,
 import { HistorySymbol } from '../components/PixelSymbol';
 import { AccountPanel } from '../components/AccountPanel';
 import { useGame } from '../context/GameContext';
-import { MOCK_RANKINGS } from '../services/mockData';
+import { usePreferences } from '../context/Preferences';
+import { ImpactCard } from '../components/ImpactCard';
+import { row,Chip } from '../components/ArcadeControls';
+import { gameApi } from '../services/gameApiClient';
+import { jstDay } from '../../server/src/arcade';
+import { MOCK_RANKINGS, type RankingEntry } from '../services/mockData';
 import { getDonationHistory } from '../services/donationHistory';
 import { COLORS, raised, inset, CONTENT_WIDTH, FONTS } from '../constants/theme';
 
 export const ReportScreen: React.FC = () => {
   const game = useGame();
+  const { prefs } = usePreferences();
+  const panel = prefs.dark ? {backgroundColor:'#222c43'}:undefined;
+  const ink = prefs.dark ? {color:'#eff5ff'}:undefined;
   const { width } = useWindowDimensions();
   const [chartWidth, setChartWidth] = useState(Math.min(width - 32, CONTENT_WIDTH) - 2);
   const [reportDate, setReportDate] = useState(() => new Date());
   useFocusEffect(useCallback(() => { setReportDate(new Date()); }, []));
   const history = useMemo(() => game.history ?? getDonationHistory(game.slotLogs, reportDate), [game.history, game.slotLogs, reportDate]);
+  const [period,setPeriod] = useState('all');
+  const [scores,setScores] = useState<RankingEntry[] | null>(null);
+  const [error,setError] = useState('');
+  useFocusEffect(useCallback(()=>{
+    let active = true;
+    setError('');setScores(null);
+    if (period==='all') return;
+    if (gameApi) {
+      gameApi.rankings(period).then(data=>{ if (active) setScores(data); }).catch(e=>{ if(active) setError(e.message); });
+    } else {
+      const start = new Date(jstDay()+'T00:00:00Z');
+      start.setUTCDate(period==='month'?1:start.getUTCDate()-(start.getUTCDay()+6)%7);
+      const totalDonation = game.slotLogs.reduce((sum,l)=>sum+(l.timestamp.getTime()>=start.getTime()-32400000?l.donation:0),0);
+      setScores([{name:game.nickname ?? 'あなた',avatar:game.player.avatar,isYou:true,rank:1,totalDonation}]);
+    }
+    return ()=>{active=false;};
+  },[period,game.slotLogs,game.nickname,game.player.avatar]));
   const rankings = useMemo(() => game.rankings ?? [...MOCK_RANKINGS, { rank: 0, name: 'あなた', totalDonation: game.totalDonated, avatar: '', isYou: true }]
     .sort((a, b) => b.totalDonation - a.totalDonation).map((entry, index) => ({ ...entry, rank: index + 1 })), [game.rankings, game.totalDonated]);
   const chartData = {
@@ -57,12 +82,14 @@ export const ReportScreen: React.FC = () => {
     <Text style={[arcadeStyles.note, { marginTop: 8, padding: 8, backgroundColor: COLORS.ice }]}>{game.totalDonated === 0 ? 'まだ寄付の記録はありません。最初のスピンから始めよう。' : '実際のプレイ履歴による、日ごとの累計コイン。'}</Text>
 
     <SectionHeading title="みんなのハイスコア" aside="DONATION RANKING" />
-    <View style={styles.rankingPanel}>
-      <View style={styles.rankingHead}><Text style={styles.tableLabel}>PLAYER</Text><Text style={styles.tableLabel}>COINS</Text></View>
-      {rankings.map(entry => <View key={entry.rank} style={[styles.rankRow, entry.isYou && styles.yourRow]}>
-        <Text style={[styles.rank, entry.rank <= 3 && { color: COLORS.carbon, fontWeight: '900' }]}>{String(entry.rank).padStart(2, '0')}</Text>
-        <Text style={[styles.player, entry.isYou && { color: COLORS.carbon }]}>{entry.name}{entry.isYou ? '  ← YOU' : ''}</Text>
-        <Text style={styles.rankValue}>{entry.totalDonation.toLocaleString()}</Text>
+    <View style={[styles.rankingPanel,panel]}>
+      <View style={[row,{marginBottom:12}]}>{['all','week','month'].map((v,i)=><Chip key={v} label={['累計','今週','今月'][i]} selected={period===v} onPress={()=>setPeriod(v)}/>)}</View>
+      {period!=='all' && !scores && <Text style={arcadeStyles.note}>{error || '集計中…'}</Text>}
+      <View style={styles.rankingHead}><Text style={[styles.tableLabel,ink]}>PLAYER</Text><Text style={[styles.tableLabel,ink]}>COINS</Text></View>
+      {(period==='all'?rankings:scores ?? []).map(entry => <View key={entry.rank} style={[styles.rankRow, entry.isYou && styles.yourRow]}>
+        <Text style={[styles.rank, entry.rank <= 3 && { color: COLORS.carbon, fontWeight: '900' },entry.isYou?undefined:ink]}>{String(entry.rank).padStart(2, '0')}</Text>
+        <Text style={[styles.player, ink, entry.isYou && { color: COLORS.carbon }]}>{entry.avatar} {entry.name}{entry.isYou ? '  ← YOU' : ''}</Text>
+        <Text style={[styles.rankValue,entry.isYou?undefined:ink]}>{entry.totalDonation.toLocaleString()}</Text>
       </View>)}
     </View>
     <Text style={[arcadeStyles.note, { marginTop: 8, padding: 8, backgroundColor: COLORS.ice }]}>{game.backendEnabled ? 'プレイヤーの貢献額を集計しています。' : '他のプレイヤーはサンプルです。あなたのスコアは実際のプレイ履歴から集計しています。'}</Text>
@@ -73,14 +100,15 @@ export const ReportScreen: React.FC = () => {
       <Text style={arcadeStyles.note}>プレイの記録がここに並びます。</Text>
     </View> : <View style={styles.logs}>{game.slotLogs.slice(0, 10).map(log => {
       const net = log.payout - log.bet;
-      return <View key={log.id} style={styles.log}>
+      return <View key={log.id} style={[styles.log,panel]}>
         <View style={{ flex: 1, gap: 8 }}>
           <View style={styles.symbols}>{log.symbols.map((emoji, index) => <HistorySymbol key={index} emoji={emoji} />)}</View>
-          <Text style={styles.logProject}>{log.projectName}</Text>
+          <Text style={[styles.logProject,ink]}>{log.free?'FREE · ':''}{log.projectName}</Text>
         </View>
-        <View style={styles.logNumbers}><Text style={[styles.logNet, { color: net >= 0 ? COLORS.teal : COLORS.indigo }]}>{net >= 0 ? '+' : ''}{net.toLocaleString()}</Text><Text style={styles.logDonation}>寄付 ＋{log.donation.toLocaleString()}</Text></View>
+        <View style={styles.logNumbers}><Text style={[styles.logNet, { color: prefs.dark ? (net>=0?COLORS.sky:COLORS.amber) : net >= 0 ? COLORS.teal : COLORS.indigo }]}>{net >= 0 ? '+' : ''}{net.toLocaleString()}</Text><Text style={[styles.logDonation,ink]}>寄付 ＋{log.donation.toLocaleString()}</Text></View>
       </View>;
     })}</View>}
+    <View nativeID="impact-card"><ImpactCard/></View>
     <AccountPanel />
   </ArcadeScreen>;
 };

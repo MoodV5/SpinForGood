@@ -50,5 +50,8 @@ credentials.json
 
 # The iOS build only needs the Expo client.
 /backend/
-/server/
+/server/*
+!/server/src/
+/server/src/*
+!/server/src/arcade.ts
 .env

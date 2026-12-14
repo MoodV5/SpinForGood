@@ -27,10 +27,11 @@ export const ProjectSelectScreen: React.FC = () => {
 
   return <ArcadeScreen footer={<>
     <View style={styles.selectedInfo}><View style={styles.selectedProject}><ProjectIcon id={project.id} size={17} color={COLORS.sky} /><Text style={styles.selectedName}>{project.country}を支援</Text></View><Text style={styles.selectedRate}>寄付 {Math.round((1 - project.selfReturnRate) * 100)}%</Text></View>
-    <ArcadeButton title="この支援先でプレイ" onPress={handleConfirm} />
+    <ArcadeButton title={game.rules.maintenance ? 'メンテナンス中' : 'この支援先でプレイ'} disabled={game.rules.maintenance} onPress={handleConfirm} />
   </>}>
     <ArcadeHeader coins={game.coins} />
     <AccountPanel />
+    {Boolean(game.rules.notice || game.rules.maintenance) && <Text style={[arcadeStyles.body,styles.note]}>{game.rules.maintenance ? 'メンテナンス中です。' : ''}{game.rules.notice}</Text>}
     <CabinetDisplay>
       <View style={styles.preview}>
         <View style={styles.headline}>
@@ -45,11 +46,12 @@ export const ProjectSelectScreen: React.FC = () => {
 
     <SectionHeading title="応援する未来を選ぼう" aside={`${game.projects.length} PROJECTS`} />
     <View style={styles.list} accessibilityRole="radiogroup" accessibilityLabel="支援先">
-      {game.projects.map(item => <ProjectCard key={item.id} project={item}
-        contribution={game.donationsByProject[item.id] ?? 0} selected={selectedId === item.id}
+      {[...game.projects].sort((a,b) => Number(game.player.favorites.includes(b.id))-Number(game.player.favorites.includes(a.id))).map(item => <ProjectCard key={item.id} project={item}
+        contribution={game.donationsByProject[item.id] ?? 0} selected={project.id === item.id}
         onPress={() => { SoundManager.play('tap'); setSelectedId(item.id); }} />)}
     </View>
-    <View style={styles.note}><PixelHeart size={14} color={COLORS.red} /><Text style={[arcadeStyles.note, { flex: 1 }]}>寄付の割合が高いほど当たりやすくなります。仮想コインを使うデモです。実際の送金は行いません。支援状況はサンプルです。</Text></View>
+    <View style={styles.note}><PixelHeart size={14} color={COLORS.red} /><Text style={[arcadeStyles.note, { flex: 1 }]}>支援先ごとに当選率と還元率が異なります。仮想コインを使うデモです。実際の送金は行いません。支援状況はサンプルです。</Text></View>
+    {Boolean(game.rules.sponsor && !game.player.owned.includes('noads')) && <Text style={[arcadeStyles.note,styles.note]}>協賛広告（デモ）　{game.rules.sponsor}</Text>}
   </ArcadeScreen>;
 };
 

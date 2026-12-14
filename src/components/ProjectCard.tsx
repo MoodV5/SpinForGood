@@ -3,6 +3,7 @@ import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { DonationProject } from '../services/mockData';
+import { usePreferences } from '../context/Preferences';
 import { getWinProbability } from '../services/slotEngine';
 import { COLORS, raised, inset } from '../constants/theme';
 
@@ -24,30 +25,32 @@ export function ProjectCard({ project, contribution, selected = false, expanded 
   project: DonationProject; contribution: number; selected?: boolean; expanded?: boolean;
   mode?: 'choose' | 'browse'; onPress: () => void;
 }) {
+  const {prefs} = usePreferences();
+  const ink = prefs.dark ? {color:'#edf5ff'} : undefined;
   const current = project.current + (project.currentIncludesContribution ? 0 : contribution);
-  const progress = Math.round(current / project.goal * 100);
-  const visual = PROJECT_VISUALS[project.id] ?? PROJECT_VISUALS['1'];
+  const progress = Math.floor(current / project.goal * 100);
+  const visual = PROJECT_VISUALS[project.id] ?? {label:project.country};
   return <Pressable onPress={onPress} accessibilityRole={mode === 'choose' ? 'radio' : 'button'}
     accessibilityLabel={`${project.country}、${project.name}`}
     accessibilityState={mode === 'choose' ? { checked: selected } : { expanded }}
-    style={({ pressed }) => [styles.card, selected && styles.selected, pressed && { opacity: 0.85, transform: [{ translateY: 2 }] }]}>
+    style={({ pressed }) => [styles.card, selected && styles.selected, prefs.dark && {backgroundColor:selected?'#324782':'#222c43',borderColor:selected?COLORS.amber:COLORS.indigo}, pressed && { opacity: 0.85, transform: [{ translateY: 2 }] }]}>
     <View style={styles.header}>
       <View style={styles.icon}><ProjectIcon id={project.id} /></View>
-      <View style={styles.names}><Text style={styles.country}>{project.country}</Text><Text style={styles.name}>{project.name.replace(/プロジェクト|プログラム/g, '')}</Text></View>
+      <View style={styles.names}><Text style={[styles.country,ink]}>{project.country}</Text><Text style={[styles.name,ink]}>{project.name.replace(/プロジェクト|プログラム/g, '')}</Text></View>
       {mode === 'choose'
         ? <View style={[styles.radio, selected && styles.radioSelected]}>{selected && <Ionicons name="checkmark" size={14} color={COLORS.white} />}</View>
         : <Ionicons name={expanded ? 'remove' : 'add'} size={22} color={COLORS.indigo} />}
     </View>
-    {(selected || expanded) && <Text style={styles.description}>{project.description}</Text>}
+    {(selected || expanded) && <Text style={[styles.description,ink]}>{project.description}</Text>}
     {mode === 'choose' && <View style={styles.rates}>
       <Rate label="寄付の割合" value={`${Math.round((1 - project.selfReturnRate) * 100)}%`} color={COLORS.indigo} />
       <Rate label="あなたへの還元" value={`${Math.round(project.selfReturnRate * 100)}%`} />
-      <Rate label="当選確率" value={`${Math.round(getWinProbability(project.selfReturnRate) * 100)}%`} />
+      <Rate label="当選確率" value={`${Number((project.win ?? getWinProbability(project.selfReturnRate) * 100).toFixed(2))}%`} />
     </View>}
     <View style={styles.progressTrack}><View style={[styles.progress, { width: `${Math.min(100, progress)}%`, backgroundColor: selected ? COLORS.teal : COLORS.indigo }]} /></View>
-    <View style={styles.progressLabels}><Text style={styles.progressText}>{current.toLocaleString()} <Text style={{ color: COLORS.indigo }}>/ {project.goal.toLocaleString()}</Text></Text><Text style={styles.percent}>{progress}%</Text></View>
-    {contribution > 0 && <Text style={styles.contribution}>あなたの貢献 ＋{contribution.toLocaleString()} コイン</Text>}
-    {expanded && <Text style={styles.region}>{visual.label} · {project.region}</Text>}
+    <View style={styles.progressLabels}><Text style={[styles.progressText,ink]}>{current.toLocaleString()} <Text style={{ color: prefs.dark ? COLORS.sky : COLORS.indigo }}>/ {project.goal.toLocaleString()}</Text></Text><Text style={[styles.percent,ink]}>{progress}%</Text></View>
+    {contribution > 0 && <Text style={[styles.contribution,ink]}>あなたの貢献 ＋{contribution.toLocaleString()} コイン</Text>}
+    {expanded && <Text style={[styles.region,ink]}>{visual.label} · {project.region}</Text>}
   </Pressable>;
 }
 

@@ -45,6 +45,20 @@ test('relative weights select matching symbols without changing the default dist
   assert.equal(calculateSpin(10, 25, () => 0).symbols[0].probability, 25);
 });
 
+test('provider sign-in verifies issuer, audience, nonce and signature', () => {
+  const { generateKeyPairSync, sign } = require('node:crypto');
+  const { verifiedSubject } = require('../dist/identity.controller');
+  const {publicKey,privateKey}=generateKeyPairSync('rsa',{modulusLength:2048});
+  const jwks=[{...publicKey.export({format:'jwk'}),kid:'test'}];
+  const encode=obj=>Buffer.from(JSON.stringify(obj)).toString('base64url');
+  const now=Math.floor(Date.now()/1000);
+  const data=encode({alg:'RS256',kid:'test'})+'.'+encode({iss:'issuer',aud:'app',nonce:'n',sub:'123',iat:now,exp:now+60});
+  const token=data+'.'+sign('RSA-SHA256',Buffer.from(data),privateKey).toString('base64url');
+  assert.equal(verifiedSubject(token,'issuer','app','n',jwks),sha256('issuer|123'));
+  for(const args of [['other','app','n'],['issuer','app','z'],['issuer','wrong','n']]) assert.throws(()=>verifiedSubject(token,...args,jwks));
+  assert.throws(()=>verifiedSubject(data+'.invalid','issuer','app','n',jwks));
+});
+
 test('PHP bcrypt credentials and newly created credentials are verified exactly', async () => {
   const phpHash = hashSync(' admin-credential-123 ', 4).replace('$2b$', '$2y$');
   assert.ok(await verifyPassword(' admin-credential-123 ', phpHash));
@@ -160,6 +174,99 @@ test('MySQL end-to-end: app compatibility, concurrent spins, and protected admin
   assert.equal(changed.snapshot.state.slotLogs[0].rulesVersion, 2);
   assert.ok(changed.result.symbols.some(s => s.id === 'bell' && s.probability === 10));
   assert.ok(changed.result.symbols.every(s => s.probability === changes[s.id]));
+
+  await t.test('operations, rules, demo purchases, friends and recovery', async () => {
+    const consolePage = await web('/console',auth);
+    assert.equal(consolePage.status,200,consolePage.html);
+    assert.match(consolePage.html,/運営ダッシュボード/);
+    const publish = body => web('/console',{...auth,csrf:settings.csrf,body:{reason:'運営テスト',...body}});
+    const event={operation:'publish',notice:'お知らせ',event:'共同支援',goal:6000,sponsor:'テスト',giftName:'初回',gift:125,distribute:1};
+    const published=await publish({...event,version:2});
+    assert.equal(published.status,303,published.html);
+    const project={operation:'project',id:0,name:'テスト地域',description:'テスト',country:'日本',region:'アジア',goal:100,donation:80,win:100,cost:10,active:1};
+    const added=await publish({...project,version:3});
+    assert.equal(added.status,303,added.html);
+    const newBets={...changes,version:4,bets:'15, 1, 1000',mult_bell:50};
+    assert.equal((await update({...newBets,bets:'0,1'})).status,422);
+    assert.equal((await update({...newBets,bets:'1,1'})).status,422);
+    assert.equal((await update(newBets)).status,303);
+    const slotPage = await web('/slots',auth);
+    assert.equal(slotPage.status,200);
+    assert.match(slotPage.html,/value="1, 15, 1000"/);
+    assert.match(slotPage.html,/data-win="100"/);
+    const person = await (await api('/auth/signup',null,{...credentials,email:'arcade@example.test'})).json();
+    const me = async () => (await api('/me',person.token)).json();
+    let state=await me();
+    assert.deepEqual(state.rules.bets,[1,15,1000]);
+    assert.equal(state.rules.multipliers[2],50);
+    assert.equal(state.rules.notice,'お知らせ');
+    assert.equal(state.projects.at(-1).win,100);
+    const change = (action,value='') => api('/me/arcade',person.token,{action,value,version:state.version});
+    const act = async (key,value='')=>{
+      const response=await change(key,value);
+      assert.equal(response.status,200,await response.clone().text());
+      state=await response.json();
+    };
+    const loginResults=await Promise.all([change('login'),change('login')]);
+    assert.deepEqual(loginResults.map(x=>x.status).sort(),[200,409]);
+    state=await me();
+    assert.equal((await change('login')).status,422);
+    assert.equal((await change('mission')).status,422);
+    await act('read','1'); await act('mission');
+    await act('gift',state.rules.giftId);
+    assert.equal((await change('gift',state.rules.giftId)).status,422);
+    await act('buy','coins');await act('buy','gold');
+    assert.equal(state.state.player.skin,'gold');
+    assert.equal(state.state.coins,1775);
+    assert.equal(state.state.player.credit,1100);
+    assert.equal((await change('buy','gold')).status,422);
+    await act('invite');
+    const token=legacyToken.id+'|'+legacySecret;
+    const other=await (await api('/me',token)).json();
+    const friend=await api('/me/arcade',token,{action:'friend',value:state.friendCode,version:other.version});
+    assert.equal((await friend.json()).friends[0].id,person.userId);
+    const spin=(bet,free=false)=>api('/spins',person.token,{bet,projectId:state.projects.at(-1).id,requestId:randomUUID(),free});
+    assert.equal((await spin(10)).status,422);
+    const small = await (await api('/auth/guest',undefined,{installationKey:randomUUID()})).json();
+    await db.manager.update(UserEntity,small.userId,{coins:1});
+    assert.equal((await api('/me/refills',small.token,{requestId:randomUUID()})).status,422);
+    await db.manager.update(UserEntity,small.userId,{coins:0});
+    assert.equal((await api('/me/refills',small.token,{requestId:randomUUID()})).status,200);
+    assert.equal((await spin(1,true)).status,422);
+    await act('budget','10');
+    assert.equal((await spin(15)).status,422);
+    const play=await (await spin(1)).json();
+    assert.ok([10,50].includes(play.result.rawPayout));
+    state=play.snapshot;
+    assert.equal(state.state.player.spent,1);
+    const user=await db.manager.findOneByOrFail(UserEntity,{id:person.userId});
+    await db.manager.update(UserEntity,person.userId,{arcade:{...user.arcade,bonus:1}});
+    await act('bonus','1');
+    const balance = state.state.coins;
+    assert.equal((await spin(1000,true)).status,422);
+    const free=await (await spin(1,true)).json();
+    assert.equal(free.snapshot.state.coins,balance+free.result.payout);
+    assert.equal(free.snapshot.state.slotLogs[0].bet,0);
+    assert.equal(free.snapshot.state.player.free,state.state.player.free-1);
+    for (const period of ['week','month']) {
+      const scores=await (await api('/rankings?period='+period,person.token)).json();
+      assert.equal(scores.data.find(s=>s.isYou).totalDonation,free.snapshot.state.totalDonated);
+    }
+    assert.equal((await publish({version:5,operation:'publish',goal:100,maintenance:1})).status,303);
+    assert.equal((await spin(1)).status,422);
+    assert.equal((await publish({...project,id:state.projects.at(-1).id,version:6,active:0})).status,303);
+    assert.equal((await me()).projects.length,6);
+    const {code}=await (await api('/auth/recovery',person.token,{password:credentials.password})).json();
+    const reset={email:'arcade@example.test',code,password:'new-password-456',password_confirmation:'new-password-456'};
+    assert.equal((await api('/auth/reset',null,reset)).status,200);
+    assert.equal((await api('/auth/reset',null,reset)).status,422);
+    assert.equal((await api('/me',person.token)).status,401);
+    assert.equal((await api('/auth/login',null,reset)).status,200);
+    const handoff=randomUUID();
+    await db.query('INSERT INTO login_codes VALUES (?,?,UTC_TIMESTAMP()+INTERVAL 3 MINUTE)',[sha256(handoff),sha256('sample')]);
+    assert.equal((await api('/auth/exchange',null,{code:handoff})).status,200);
+    assert.equal((await api('/auth/exchange',null,{code:handoff})).status,422);
+  });
 
   const detailPath = '/users/' + guest.userId;
   const detail = await web(detailPath, auth);

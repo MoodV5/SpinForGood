@@ -13,6 +13,7 @@
     <a class="brand" href="/admin/users"><span class="pixel-heart" aria-hidden="true">♥</span>SpinForGood</a>
     <div class="sidebar-label">管理メニュー</div>
     <nav class="sidebar-nav" aria-label="管理メニュー">
+      <a class="nav-link <%= view === 'console' ? 'active' : '' %>" href="/admin/console">運営ダッシュボード</a>
       <a class="nav-link <%= ['user-list', 'user-detail'].includes(view) ? 'active' : '' %>" href="/admin/users">ユーザー管理</a>
       <a class="nav-link <%= view === 'slot-settings' ? 'active' : '' %>" href="/admin/slots">スロット設定</a>
       <a class="nav-link <%= view === 'activity-log' ? 'active' : '' %>" href="/admin/activity">操作履歴</a>

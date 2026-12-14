@@ -1,8 +1,10 @@
-﻿import { BET_OPTIONS, INITIAL_COINS } from '../constants/slotConfig';
+import { newPlayer, recordSpin, jstDay, type Player } from '../../server/src/arcade';
+import { BET_OPTIONS, INITIAL_COINS } from '../constants/slotConfig';
 import { DONATION_PROJECTS, DonationProject } from './mockData';
 import { SpinResult } from './slotEngine';
 
 export interface SlotLog {
+  free?: boolean;
   id: number;
   bet: number;
   payout: number;
@@ -14,6 +16,8 @@ export interface SlotLog {
 }
 
 export interface GameState {
+  player?: Player;
+  nickname?: string;
   coins: number;
   totalDonated: number;
   donationsByProject: Record<string, number>;
@@ -28,9 +32,16 @@ export function createInitialState(): GameState {
 
 /** Commit the bet, payout, donation and history together, before playing animation. */
 export function applySpin(state: GameState, bet: number, project: DonationProject, result: SpinResult, timestamp = new Date()): GameState {
-  if (!BET_OPTIONS.includes(bet) || state.coins < bet) throw new Error('Invalid or unaffordable bet');
+  const player = { ...newPlayer(), ...state.player, collection: [...(state.player?.collection ?? [])] };
+  if (result.free && (!player.free || bet !== BET_OPTIONS[0])) throw new Error('Invalid free spin');
+  if (!BET_OPTIONS.includes(bet) || (!result.free && state.coins < bet)) throw new Error('Invalid or unaffordable bet');
+  const day = jstDay(timestamp.getTime());
+  if (!result.free && player.budget && (player.day === day ? player.spent : 0) + bet > player.budget) throw new Error('本日のコイン上限に達します。');
+  recordSpin(player,result.symbols.map(s => s.id),bet,Boolean(result.free),day);
+  const cost = result.free ? 0 : bet;
   return {
-    coins: state.coins - bet + result.payout,
+    ...state, player,
+    coins: state.coins - cost + result.payout,
     totalDonated: state.totalDonated + result.donationAmount,
     donationsByProject: {
       ...state.donationsByProject,
@@ -39,7 +50,7 @@ export function applySpin(state: GameState, bet: number, project: DonationProjec
     totalSpins: state.totalSpins + 1,
     totalWins: state.totalWins + Number(result.isWin),
     slotLogs: [{
-      id: state.totalSpins + 1, bet, payout: result.payout, donation: result.donationAmount,
+      id: state.totalSpins + 1, bet: cost, free: Boolean(result.free), payout: result.payout, donation: result.donationAmount,
       symbols: result.symbols.map(symbol => symbol.emoji),
       projectId: project.id, projectName: project.name, timestamp,
     }, ...state.slotLogs],
@@ -69,7 +80,7 @@ export function deserializeGame(raw: string): GameState {
   const slotLogs: SlotLog[] = state.slotLogs.map((log: any, index: number) => {
     const timestamp = new Date(log?.timestamp);
     if (!log || log.id !== state.totalSpins - index ||
-      !BET_OPTIONS.includes(log.bet) || !isCount(log.payout) || !isCount(log.donation) ||
+      (log.free === true ? log.bet !== 0 : !BET_OPTIONS.includes(log.bet)) || !isCount(log.payout) || !isCount(log.donation) ||
       !Array.isArray(log.symbols) || log.symbols.length !== 3 ||
       !log.symbols.every((symbol: unknown) => typeof symbol === 'string') ||
       !DONATION_PROJECTS.some(project => project.id === log.projectId) ||

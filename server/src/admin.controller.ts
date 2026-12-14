@@ -10,7 +10,8 @@ const cookieName = 'spin_admin';
 const loginCookie = 'spin_admin_login';
 const cookieOptions = { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'strict' as const, path: '/admin' };
 const labels: Record<string, string> = {
-  slot_weights_updated: '絵柄の出現確率を変更',
+  project_updated:'支援先を変更', published:'運営設定を変更', login:'ログインボーナス', mission:'ミッション報酬', gift:'プレゼント', buy:'デモ購入',
+  slot_weights_updated: 'スロット設定を変更',
   user_deleted: 'ユーザーを削除', profile_updated: 'プロフィールを編集', coins_adjusted: 'コイン残高を調整',
   suspended: '利用を停止', reactivated: '利用を再開', admin_credentials_reset: '管理者アカウントを再設定',
   admin_created: '管理者を設定', spin: 'スピン', refill: '無料補充', initial: '初期コイン', admin_adjustment: '管理者による調整',
@@ -28,7 +29,7 @@ type RequestBody = Record<string, unknown>;
 export class AdminController {
   constructor(private readonly admin: AdminService, private readonly rate: RateLimitService) {}
 
-  @All(['', 'login', 'logout', 'users', 'users/:id', 'users/:id/profile', 'users/:id/status', 'users/:id/coins', 'users/:id/delete', 'activity', 'account', 'slots'])
+  @All(['', 'login', 'logout', 'users', 'users/:id', 'users/:id/profile', 'users/:id/status', 'users/:id/coins', 'users/:id/delete', 'activity', 'account', 'slots', 'console'])
   async route(@Req() req: Request, @Res() res: Response) {
     const path = req.path.replace(/\/$/, '');
     res.set({ 'Cache-Control': 'no-store, private', 'X-Frame-Options': 'DENY', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'same-origin',
@@ -58,6 +59,13 @@ export class AdminController {
       }
       if (!actor) return res.redirect(303, '/admin/login');
       if (req.method === 'POST' && !equal(csrf(secret), body.csrf)) return renderError('ページを再読み込みしてから操作してください。', 403);
+      if (path === '/admin/console') {
+        if (req.method === 'GET') return this.render(res,'console',actor,secret,{ ...await this.admin.consoleData(),success:req.query.saved === '1' ? '設定を保存しました。' : '' });
+        if (req.method !== 'POST') return res.sendStatus(405);
+        this.rate.check('admin-console:'+actor.id,30);
+        await this.admin.operate(actor,body);
+        return res.redirect(303,'/admin/console?saved=1');
+      }
       if (path === '/admin/slots') {
         if (req.method === 'GET') return this.render(res, 'slot-settings', actor, secret, {
           ...await this.admin.slotSettings(), success: req.query.saved === '1' ? '保存しました。次のスピンから新しい設定が適用されます。' : '',
@@ -97,6 +105,9 @@ export class AdminController {
     } catch (error) {
       if (!(error instanceof HttpException)) throw error;
       const response = error.getResponse() as { message?: string };
+      if (actor && path === '/admin/console' && [409,422].includes(error.getStatus())) {
+        return this.render(res,'console',actor,secret,{ ...await this.admin.consoleData(), error:response.message },error.getStatus());
+      }
       if (actor && path === '/admin/slots' && [409, 422].includes(error.getStatus())) {
         return this.render(res, 'slot-settings', actor, secret, { ...await this.admin.slotSettings(), error: response.message }, error.getStatus());
       }

@@ -28,6 +28,16 @@
       <button type="reset" class="button">編集を取り消す</button>
     </div>
     <noscript><p class="slot-copy">変更後の割合をプレビューするには、JavaScriptを有効にしてください。</p></noscript>
+    <div class="slot-copy stack">
+      <label>ベット額（1〜1,000、カンマ区切りで10個まで）<input name="bets" value="<%= rules.bets.join(', ') %>" required></label>
+      <strong>3つ揃いの配当倍率（2つ揃いは20%）</strong>
+      <div class="filters"><% symbols.forEach((s,i) => { %><label><%= s.name %><input type="number" name="mult_<%= s.id %>" min="1" max="999" required value="<%= rules.multipliers[i] %>"></label><% }) %></div>
+      <strong>1回あたりの配当シミュレーター</strong>
+      <label>支援先<select id="project"><% for (const p of projects) { %><option data-win="<%= p.info?.win ?? (10+(100-p.return_percent)*0.8) %>" value="<%= p.return_percent %>"><%= p.name %></option><% } %></select></label>
+      <label>試算するベット<input id="sample" type="number" min="1" max="1000" value="<%= rules.bets[0] %>"></label>
+      <output id="estimate"></output>
+      <a class="detail-link" href="/admin/console">支援先ごとの当選率・寄付率を変更</a>
+    </div>
   </section>
   <div class="stack">
     <section class="panel form-panel">
@@ -41,7 +51,7 @@
     </section>
     <section class="panel form-panel">
       <h2>抽選の仕組み</h2>
-      <p>当選率、2個・3個揃いの比率、配当倍率は変わりません。セブンを100%にしても、毎回777が揃うわけではありません。</p>
+      <p>重みは揃う絵柄に影響します。セブンを100%にしても、毎回777が揃うわけではありません。</p>
       <p class="form-note">重みが0の絵柄は揃いません。重みのある絵柄が足りない場合は、外れや2個揃いの残りの枠に、重みが0の絵柄も表示されます。</p>
     </section>
   </div>

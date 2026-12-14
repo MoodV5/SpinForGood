@@ -3,6 +3,8 @@ import { Animated, StyleSheet, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Path } from 'react-native-svg';
 import { Text } from './AppText';
+import type { SpinResult } from '../services/slotEngine';
+import { AwardPanel, CoinBurst, MissSweep, outcomeFor, ResultBanner } from './SpinEffects';
 import { SlotReel } from './SlotReel';
 import { ClassicSlotSymbol } from './ClassicSlotSymbol';
 import { Grille, PixelHeart, useArcadePulse } from './ArcadeUI';
@@ -14,9 +16,14 @@ interface SlotMachineProps {
   results: number[];
   isSpinning: boolean;
   onReelStopped: () => void;
-  isWin?: boolean;
+  result: SpinResult | null;
+  reduced: boolean;
   credits?: number;
-  payout?: number;
+  skin: string;
+  multipliers: number[];
+  speed: number;
+  reach: boolean;
+  aurora: boolean;
 }
 
 function Beacon({ active }: { active: boolean }) {
@@ -59,26 +66,28 @@ function Meter({ label, value, active = false }: { label: string; value: number;
 }
 
 export const SlotMachine: React.FC<SlotMachineProps> = ({
-  results, isSpinning, onReelStopped, isWin = false, credits = 0, payout = 0,
+  results, isSpinning, onReelStopped, result, reduced, credits = 0, skin, multipliers, speed, reach, aurora,
 }) => {
-  const active = isWin && !isSpinning;
+  const outcome = result && outcomeFor(result);
+  const active = Boolean(result?.isWin);
+  const palette = skin === 'gold' ? ['#ffe699','#702535','#ba7818'] : skin === 'neon' ? ['#49ffd5','#4a1577','#b442ff'] : skin === 'premium' ? ['#ff9bdf','#393897','#55dcef'] : null;
   return (
     <View style={styles.machine}>
-      <Beacon active={active} />
-      <LinearGradient colors={CHROME} locations={[0, 0.035, 0.12, 0.91, 1]}
+      <Beacon active={active || reach} />
+      <LinearGradient colors={palette ? ['#ffffff',palette[0],palette[2],palette[1],palette[0]] : CHROME} locations={[0, 0.035, 0.12, 0.91, 1]}
         start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.frame}>
-        <View style={styles.body}>
-          <LinearGradient colors={[COLORS.indigo, CABINET.recess]} style={styles.marquee}>
+        <View style={[styles.body, palette && {backgroundColor:palette[1]}]}>
+          <LinearGradient colors={[palette?.[1] ?? COLORS.indigo, CABINET.recess]} style={styles.marquee}>
             <Svg width="100%" height="100%" style={StyleSheet.absoluteFill} viewBox="0 0 264 64" pointerEvents="none">
               <Path d="M0 8H84L95 19H155L171 3H220 M0 56H49L64 41H156L175 60H264 M172 52L216 8H264"
                 fill="none" stroke={COLORS.sky} strokeOpacity={0.38} strokeWidth={2} />
               <Path d="M0 0H38L0 38Z M264 64H228L264 28Z" fill={COLORS.sky} />
               <Path d="M0 42L42 0H50L0 50Z M264 24L224 64H216L264 16Z" fill={COLORS.amber} />
             </Svg>
-            <View style={styles.logo}>
+            {reach ? <Text style={[styles.title,{color:COLORS.amber}]}>★ REACH ★</Text> : outcome ? <ResultBanner outcome={outcome} reduced={reduced} /> : <View style={styles.logo}>
               <PixelHeart size={24} color={COLORS.amber} />
               <Text numberOfLines={1} adjustsFontSizeToFit style={styles.title}>SpinForGood</Text>
-            </View>
+            </View>}
           </LinearGradient>
 
           <View style={styles.payTable}>
@@ -87,23 +96,25 @@ export const SlotMachine: React.FC<SlotMachineProps> = ({
               <Text style={styles.legend}>3つ一致の倍率</Text>
             </View>
             <View style={styles.payItems}>
-              {SLOT_SYMBOLS.map(symbol => (
+              {SLOT_SYMBOLS.map((symbol,i) => (
                 <View key={symbol.id} style={styles.payItem}>
                   <ClassicSlotSymbol id={symbol.id} size={21} />
-                  <Text style={styles.payValue}>×{symbol.multiplier}</Text>
+                  <Text style={styles.payValue}>×{multipliers[i]}</Text>
                 </View>
               ))}
             </View>
           </View>
 
-          <View style={[styles.reelBay, active && styles.winningBay]}>
+          <View style={[styles.reelBay, (active || reach) && styles.winningBay]}>
             <LineGuide />
             {[0, 1, 2].map(index => (
-              <SlotReel key={index} targetIndex={results[index]} isSpinning={isSpinning}
+              <SlotReel speed={speed} key={index} targetIndex={results[index]} isSpinning={isSpinning}
+                highlight={(reach && index < 2) || (active && results.some((id, other) => other !== index && id === results[index]))}
                 reelIndex={index} onStopped={onReelStopped} symbolSize={CABINET_SIZE.symbolHeight}
                 reelWidth={CABINET_SIZE.reelWidth} />
             ))}
             <LineGuide right />
+            {outcome === 'miss' && !reduced && <MissSweep />}
           </View>
 
           <LinearGradient colors={[COLORS.ice, COLORS.sky, COLORS.canvas]} style={styles.deck}>
@@ -111,7 +122,7 @@ export const SlotMachine: React.FC<SlotMachineProps> = ({
               {Array.from({ length: 5 }, (_, i) => <View key={i} style={styles.vent} />)}
             </View>
             <Meter label="CREDITS" value={credits} />
-            <Meter label="PAID" value={payout} active={active} />
+            <Meter label="PAID" value={result?.payout ?? 0} active={active} />
             <View style={styles.coinEntry}>
               <View style={styles.slit} />
               <Text style={styles.coinText}>仮想コイン</Text>
@@ -127,9 +138,11 @@ export const SlotMachine: React.FC<SlotMachineProps> = ({
               <Path d="M20 24L32 36L20 48 M34 24L46 36L34 48 M244 24L232 36L244 48 M230 24L218 36L230 48"
                 stroke={active ? CABINET.yellow : COLORS.orange} strokeWidth={6} fill="none" />
             </Svg>
-            <View style={styles.leftSeven}><ClassicSlotSymbol id="seven" size={40} /></View>
-            <ClassicSlotSymbol id="seven" size={54} />
-            <View style={styles.rightSeven}><ClassicSlotSymbol id="seven" size={40} /></View>
+            {result ? <AwardPanel result={result} reduced={reduced} /> : <>
+              <View style={styles.leftSeven}><ClassicSlotSymbol id="seven" size={40} /></View>
+              <ClassicSlotSymbol id="seven" size={54} />
+              <View style={styles.rightSeven}><ClassicSlotSymbol id="seven" size={40} /></View>
+            </>}
           </View>
           <LinearGradient colors={[COLORS.ice, COLORS.canvas, CABINET.steel]} style={styles.trayFrame}>
             <View style={styles.tray}>
@@ -139,6 +152,8 @@ export const SlotMachine: React.FC<SlotMachineProps> = ({
         </View>
       </LinearGradient>
       <View style={styles.feet}><View style={styles.foot} /><View style={styles.foot} /></View>
+      {active && aurora && <Text pointerEvents="none" style={{position:'absolute',top:8,fontSize:25,color:'#fff6aa'}}>✦  ✧  ★　　　　　 ★  ✧  ✦</Text>}
+      {!reduced && ((active && aurora) || outcome === 'triple' || outcome === 'seven') && <CoinBurst jackpot={outcome === 'seven'} />}
     </View>
   );
 };

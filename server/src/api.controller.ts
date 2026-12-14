@@ -1,7 +1,7 @@
 import { Body, Controller, Get, Headers, HttpCode, Ip, Post, Query } from '@nestjs/common';
 import { AuthService, invalidInput, readInteger, readUuid } from './auth.service';
 import { GameService } from './game.service';
-import { BET_OPTIONS } from './slot-engine';
+
 import { RateLimitService } from './rate-limit.service';
 
 type RequestBody = Record<string, unknown>;
@@ -40,6 +40,28 @@ export class ApiController {
     return this.auth.signup(body ?? {}, await this.actor(header));
   }
 
+  @Post('auth/exchange')
+  @HttpCode(200)
+  exchange(@Body() body:RequestBody,@Ip() ip:string) {
+    this.rate.check('exchange:'+ip,10);
+    return this.auth.exchange(body?.code);
+  }
+
+  @Post('auth/recovery')
+  @HttpCode(200)
+  async recovery(@Body() body:RequestBody,@Headers('authorization') header?:string) {
+    const user = await this.actor(header);
+    this.rate.check('recovery:'+user.id,5);
+    return this.auth.recovery(user.id,body?.password);
+  }
+
+  @Post('auth/reset')
+  @HttpCode(200)
+  reset(@Body() body:RequestBody,@Ip() ip:string) {
+    this.rate.check('reset:'+ip,5);
+    return this.auth.reset(body ?? {});
+  }
+
   @Post('auth/logout')
   @HttpCode(200)
   async logout(@Headers('authorization') header?: string) {
@@ -59,8 +81,8 @@ export class ApiController {
   }
 
   @Get('rankings')
-  async rankings(@Headers('authorization') header?: string) {
-    return { data: await this.game.rankings(await this.actor(header)) };
+  async rankings(@Query('period') period: string, @Headers('authorization') header?: string) {
+    return { data: await this.game.rankings(await this.actor(header), undefined, period) };
   }
 
   @Get('me/report')
@@ -80,13 +102,20 @@ export class ApiController {
     return this.game.logs(user.id, readInteger(page ?? 1, 'ページ', 1, 1_000_000), readInteger(perPage ?? 30, '表示件数', 1, 100), '/api/v1/me/spins');
   }
 
+  @Post('me/arcade')
+  @HttpCode(200)
+  async arcade(@Body() body: RequestBody, @Headers('authorization') header?: string) {
+    const user = await this.actor(header);
+    if (typeof body?.action !== 'string' || typeof body.value !== 'string' || body.value.length > 100) return invalidInput('操作を確認してください。');
+    return this.game.action(user.id, readInteger(body.version, 'バージョン', 0), body.action, body.value);
+  }
+
   @Post('spins')
   @HttpCode(200)
   async spin(@Body() body: RequestBody, @Headers('authorization') header?: string) {
     const user = await this.actor(header);
-    const bet = readInteger(body?.bet, 'ベット');
-    if (!BET_OPTIONS.includes(bet)) return invalidInput('ベットは10・25・50・100から選んでください。');
-    return this.game.spin(user.id, readUuid(body?.requestId), bet, readInteger(body?.projectId, '支援先'));
+    const bet = readInteger(body?.bet, 'ベット', 1, 1000);
+    return this.game.spin(user.id, readUuid(body?.requestId), bet, readInteger(body?.projectId, '支援先'), body.free === true);
   }
 
   @Post('me/refills')

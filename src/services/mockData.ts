@@ -51,7 +51,8 @@ export function generateMockDonationHistory(totalDonated: number): DonationHisto
   return history;
 }
 
-export interface DonationProject {
+import type { ProjectInfo } from '../../server/src/arcade';
+export interface DonationProject extends ProjectInfo {
   currentIncludesContribution?: boolean;
   id: string;
   name: string;

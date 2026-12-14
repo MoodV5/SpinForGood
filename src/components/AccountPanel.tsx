@@ -13,8 +13,8 @@ export function AccountPanel() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   if (!game.backendEnabled) return null;
   return <Pressable accessibilityRole="button" accessibilityLabel="アカウント管理" onPress={() => navigation.navigate('Account')} style={styles.panel}>
-    <View style={styles.icon}><Ionicons name="person-outline" color={COLORS.indigo} size={20} /></View>
-    <View style={styles.copy}><Text style={styles.name}>{game.profile?.isGuest ? 'ゲストでプレイ中' : game.profile?.name}</Text>
+    <View style={styles.icon}><Text style={{fontSize:21}}>{game.player.avatar}</Text></View>
+    <View style={styles.copy}><Text style={styles.name}>{game.profile?.name + '　・　' + game.player.title}</Text>
       <Text style={styles.caption}>{game.profile?.isGuest ? '登録してプレイデータを引き継ぐ' : 'アカウント管理'}</Text></View>
     <Ionicons name="chevron-forward" color={COLORS.carbon} size={18} />
   </Pressable>;

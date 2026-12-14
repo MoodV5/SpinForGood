@@ -57,7 +57,7 @@
   <div class="panel-heading"><h2>プレイ履歴</h2><span class="muted"><%= count(spinCount) %> 件</span></div>
   <div class="table-scroll"><table><thead><tr><th>日時</th><th>支援先</th><th>ベット</th><th>還元</th><th>寄付</th><th>結果</th></tr></thead><tbody>
     <% for (const row of spins) { %>
-      <tr><td class="date"><%= formatDate(row.created_at) %></td><td><%= row.project_name %></td><td><%= count(row.bet) %></td><td><%= count(row.payout) %></td><td><%= count(row.donation) %></td><td><%= row.result.isWin ? '当たり' : 'はずれ' %></td></tr>
+      <tr><td class="date"><%= formatDate(row.created_at) %></td><td><%= row.project_name %></td><td><%= row.result.free ? '無料' : count(row.bet) %></td><td><%= count(row.payout) %></td><td><%= count(row.donation) %></td><td><%= row.result.isWin ? '当たり' : 'はずれ' %></td></tr>
     <% } %>
     <% if (!spins.length) { %><tr><td class="empty-cell" colspan="6">プレイ履歴はまだありません。</td></tr><% } %>
   </tbody></table></div>

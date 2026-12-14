@@ -1,7 +1,8 @@
 import React, { createContext, useContext, useState, useCallback, useEffect, useRef } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, AppState, StyleSheet, View } from 'react-native';
 import { Text } from '../components/AppText';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { newPlayer, defaultRules, achievements, arcadeAction, jstDay, type Rules, type Player } from '../../server/src/arcade';
 import { BET_OPTIONS, INITIAL_COINS } from '../constants/slotConfig';
 import { COLORS } from '../constants/theme';
 import { DONATION_PROJECTS, type DonationProject, type RankingEntry } from '../services/mockData';
@@ -16,6 +17,14 @@ import { AuthScreen } from '../screens/AuthScreen';
 export type { SlotLog } from '../services/gameState';
 
 interface GameContextType extends GameState {
+  player: Player;
+  rules: Rules;
+  weights?: Record<string,number>;
+  day: string;
+  eventTotal: number;
+  friends: NonNullable<ApiSnapshot['friends']>;
+  friendCode?: string;
+  action: (action: string,value?: string) => Promise<void>;
   backendEnabled: boolean;
   projects: DonationProject[];
   profile: PlayerProfile | null;
@@ -36,6 +45,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [state, setState] = useState(createInitialState);
   const [remote, setRemote] = useState<ApiSnapshot | null>(null);
   const [loadStatus, setLoadStatus] = useState<'loading' | 'ready' | 'error' | 'auth'>('loading');
+  const [today,setToday] = useState(jstDay);
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [loadError, setLoadError] = useState('');
   const stateRef = useRef(state);
@@ -83,12 +93,13 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const playSpin = useCallback(async (bet: number, projectId: string) => {
     if (!ready.current || busy.current) return null;
     const project = (remoteRef.current?.projects ?? DONATION_PROJECTS).find(item => item.id === projectId);
-    if (!project || !BET_OPTIONS.includes(bet) || stateRef.current.coins < bet) return null;
+    const free = Boolean(stateRef.current.player?.free);
+    if (!project || !(remoteRef.current?.rules?.bets ?? BET_OPTIONS).includes(bet) || (!free && stateRef.current.coins < bet)) return null;
     busy.current = true;
     try {
       if (gameApi) {
         try {
-          const response = await gameApi.spin(bet, projectId);
+          const response = await gameApi.spin(bet, projectId, free);
           adopt(response.snapshot);
           if (!response.result) throw new Error('抽選結果を確認できませんでした。再読み込みしてください。');
           return response.result;
@@ -97,10 +108,11 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
             adopt(await gameApi.load());
             return null;
           }
+          if (error instanceof GameApiError && error.status === 422) adopt(await gameApi.load());
           throw error;
         }
       }
-      const result = spin(bet, project.selfReturnRate);
+      const result = { ...spin(bet, project.selfReturnRate),free };
       const next = applySpin(stateRef.current, bet, project, result);
       await storage.save(next);
       stateRef.current = next;
@@ -114,10 +126,40 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     busy.current = true;
     try {
       if (gameApi) { adopt((await gameApi.refill()).snapshot); return; }
+      if (stateRef.current.coins >= BET_OPTIONS[0]) return;
       const next = { ...stateRef.current, coins: stateRef.current.coins + INITIAL_COINS };
       await storage.save(next);
       stateRef.current = next;
       setState(next);
+    } finally { busy.current = false; }
+  }, [adopt]);
+
+  const action = useCallback(async (key: string, value = '') => {
+    if (!ready.current || busy.current) throw new Error('少し待ってからお試しください。');
+    busy.current = true;
+    try {
+      if (gameApi && remoteRef.current) {
+        try { adopt(await gameApi.arcade(key,value,remoteRef.current.version)); }
+        catch (e) {
+          if (e instanceof GameApiError && e.status === 409) adopt(await gameApi.load());
+          throw e;
+        }
+      } else {
+        const current = stateRef.current;
+        const player = { ...newPlayer(), ...current.player, owned: [...(current.player?.owned ?? [])] };
+        const next = { ...current, player };
+        if (key === 'name') {
+          if (!value.trim() || value.length > 40) throw new Error('表示名を確認してください。');
+          next.nickname = value.trim();
+        } else {
+          const projects = DONATION_PROJECTS.map(p => p.id);
+          next.coins += arcadeAction(player,key,value,defaultRules,jstDay(),projects,
+            achievements(player,current.totalDonated,projects,current.donationsByProject),Math.random);
+        }
+        await storage.save(next);
+        stateRef.current = next;
+        setState(next);
+      }
     } finally { busy.current = false; }
   }, [adopt]);
 
@@ -126,6 +168,19 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     busy.current = true;
     try { adopt(await gameApi.load()); } finally { busy.current = false; }
   }, [adopt]);
+
+  useEffect(() => {
+    if (loadStatus !== 'ready') return;
+    const checkDay = () => {
+      const now = jstDay();
+      if (now === today || busy.current) return;
+      setToday(now);
+      void refresh().catch(() => setToday(today));
+    };
+    const timer = setInterval(checkDay,30000);
+    const sub = AppState.addEventListener('change',status=>{ if(status==='active') checkDay(); });
+    return ()=>{clearInterval(timer);sub.remove();};
+  },[today,loadStatus,refresh]);
 
   const completeAuth = useCallback((snapshot: ApiSnapshot) => {
     adopt(snapshot);
@@ -174,7 +229,11 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   if (loadStatus === 'auth') {
-    return <AuthScreen onLogin={login} onRegister={register} onGuest={continueAsGuest}
+    return <AuthScreen onSocial={async code => {
+      if (!gameApi || busy.current) return;
+      busy.current = true;
+      try { completeAuth(await gameApi.social(code)); } finally { busy.current = false; }
+    }} onLogin={login} onRegister={register} onGuest={continueAsGuest}
       notice={loadError ? 'もう一度ログインしてください。プレイデータはサーバーに保存されています。' : ''} />;
   }
 
@@ -192,9 +251,11 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }
 
   return <GameContext.Provider value={{ ...state, playSpin, refillCoins, refresh, register, login, logout,
+    player: { ...newPlayer(), ...state.player }, rules: remote?.rules ?? defaultRules, weights:remote?.weights,
+    day:remote?.day ?? today, eventTotal:remote?.eventTotal ?? state.totalDonated, friends:remote?.friends ?? [],friendCode:remote?.friendCode,action,
     backendEnabled: Boolean(gameApi), projects: remote?.projects ?? DONATION_PROJECTS,
     profile: remote?.profile ?? null, rankings: remote?.rankings ?? null, history: remote?.history ?? null }}>
-    {children}
+    <React.Fragment key={remote?.profile.id ?? 'offline'}>{children}</React.Fragment>
   </GameContext.Provider>;
 };
 

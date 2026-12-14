@@ -1,3 +1,4 @@
+import { usePreferences } from '../context/Preferences';
 import { Text } from './AppText';
 import React, { useEffect, useRef, useState } from 'react';
 import {
@@ -49,11 +50,12 @@ export function PixelHeart({ size = 32, color = COLORS.red }: { size?: number; c
 export function ArcadeScreen({ children, footer, scrollEnabled = true, bottomInset = false, canCancelContentTouches = true }: {
   children: React.ReactNode; footer?: React.ReactNode; scrollEnabled?: boolean; bottomInset?: boolean; canCancelContentTouches?: boolean;
 }) {
+  const { prefs } = usePreferences();
   return (
     <View style={styles.fill}>
       <SafeAreaView style={styles.fill} edges={bottomInset ? ['top', 'bottom', 'left', 'right'] : ['top', 'left', 'right']}>
         <ScrollView showsVerticalScrollIndicator={false} scrollEnabled={scrollEnabled} canCancelContentTouches={canCancelContentTouches}
-          contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+          contentContainerStyle={[styles.scroll, prefs.dark && { backgroundColor: "#101830" }]} keyboardShouldPersistTaps="handled">
           <View style={styles.content}>{children}</View>
         </ScrollView>
         {footer && <View style={styles.footer}><Grille /><View style={styles.footerInner}>{footer}</View></View>}
@@ -91,9 +93,11 @@ export function Eyebrow({ children, color = COLORS.carbon }: { children: React.R
 }
 
 export function SectionHeading({ title, aside }: { title: string; aside?: string }) {
-  return <View style={styles.sectionHeading}>
-    <View style={styles.sectionLabel}><Ionicons name="grid" color={COLORS.indigo} size={16} /><Text style={styles.sectionTitle}>{title}</Text></View>
-    {aside && <Text style={styles.aside}>{aside}</Text>}
+  const {prefs} = usePreferences();
+  const ink = prefs.dark ? {color:COLORS.white}:undefined;
+  return <View style={[styles.sectionHeading,prefs.dark && {backgroundColor:'#2b3f6a'}]}>
+    <View style={styles.sectionLabel}><Ionicons name="grid" color={prefs.dark?COLORS.amber:COLORS.indigo} size={16} /><Text style={[styles.sectionTitle,ink]}>{title}</Text></View>
+    {aside && <Text style={[styles.aside,ink]}>{aside}</Text>}
   </View>;
 }
 
