@@ -47,14 +47,15 @@ export function PixelHeart({ size = 32, color = COLORS.red }: { size?: number; c
   );
 }
 
-export function ArcadeScreen({ children, footer, scrollEnabled = true, bottomInset = false, canCancelContentTouches = true }: {
+export function ArcadeScreen({ children, footer, scrollRef, scrollEnabled = true, bottomInset = false, canCancelContentTouches = true }: {
+  scrollRef?: React.Ref<React.ComponentRef<typeof ScrollView>>;
   children: React.ReactNode; footer?: React.ReactNode; scrollEnabled?: boolean; bottomInset?: boolean; canCancelContentTouches?: boolean;
 }) {
   const { prefs } = usePreferences();
   return (
     <View style={styles.fill}>
       <SafeAreaView style={styles.fill} edges={bottomInset ? ['top', 'bottom', 'left', 'right'] : ['top', 'left', 'right']}>
-        <ScrollView showsVerticalScrollIndicator={false} scrollEnabled={scrollEnabled} canCancelContentTouches={canCancelContentTouches}
+        <ScrollView ref={scrollRef} showsVerticalScrollIndicator={false} scrollEnabled={scrollEnabled} canCancelContentTouches={canCancelContentTouches}
           contentContainerStyle={[styles.scroll, prefs.dark && { backgroundColor: "#101830" }]} keyboardShouldPersistTaps="handled">
           <View style={styles.content}>{children}</View>
         </ScrollView>

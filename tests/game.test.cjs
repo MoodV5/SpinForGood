@@ -74,6 +74,27 @@ test('new players start with 1,000 coins and empty history', () => {
   assert.deepEqual(deserializeGame(serializeGame(state)), state);
 });
 
+// Fixed examples from the game guide. Returned coins, support and net change are distinct.
+for (const [name, rolls, free, raw, paid, support, balance] of [
+  ['triple', [0, 0, 0], false, 30, 7, 23, 997],
+  ['outer pair', [0, 0.9, 0, 0, 0.5], false, 6, 1, 5, 991],
+  ['miss', [0.99, 0, 0, 0], false, 0, 0, 0, 990],
+  ['free triple', [0, 0, 0], true, 30, 7, 23, 1007],
+]) {
+  test(`10-coin spin at 25% return: ${name}`, () => {
+    const initial = { ...createInitialState(), player: { ...newPlayer(), free: Number(free) } };
+    const result = { ...spin(10, 0.25, () => rolls.shift()), free };
+    const state = deserializeGame(serializeGame(applySpin(initial, 10, project, result)));
+    assert.deepEqual([result.rawPayout, result.payout, result.donationAmount], [raw, paid, support]);
+    assert.equal(state.coins, balance);
+    assert.equal(state.donationsByProject[project.id], support);
+    assert.equal(state.slotLogs.length, 1);
+    assert.equal(state.slotLogs[0].bet, free ? 0 : 10);
+    assert.equal(state.player.free, 0);
+    assert.equal(state.player.bonus, Number(!free && result.matchCount === 3));
+  });
+}
+
 test('a win commits bet, return, donation and history exactly once', () => {
   const initial = createInitialState();
   const result = jackpot();
@@ -207,6 +228,27 @@ test('animation center payline matches the selected result', () => {
   for (let i = 0; i < SLOT_SYMBOLS.length; i++) {
     const strip = generateStrip(i);
     assert.equal(strip[strip.length - VISIBLE_SYMBOLS + 1], i);
+  }
+});
+
+test('reels show distinct symbols during movement, at rest and when skipping', () => {
+  const symbols = SLOT_SYMBOLS.map((_, i) => i);
+  for (const reel of [0, 1, 2]) {
+    for (const target of symbols) {
+      const stopped = generateStrip(target, VISIBLE_SYMBOLS, reel);
+      assert.equal(stopped.length, 3);
+      assert.equal(stopped[1], target);
+      assert.equal(new Set(stopped).size, 3);
+      for (const previous of symbols) {
+        const strip = generateStrip(target, undefined, reel, previous);
+        assert.deepEqual(strip.slice(0, VISIBLE_SYMBOLS), generateStrip(previous, VISIBLE_SYMBOLS, reel));
+        assert.deepEqual(strip.slice(-VISIBLE_SYMBOLS), stopped);
+        for (let i = 0; i <= strip.length - symbols.length; i++) {
+          const turn = strip.slice(i, i + symbols.length);
+          assert.deepEqual(turn.sort((a, b) => a - b), symbols);
+        }
+      }
+    }
   }
 });
 

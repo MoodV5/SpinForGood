@@ -17,7 +17,7 @@ interface SlotReelProps {
   highlight: boolean;
   isSpinning: boolean;
   reelIndex: number;
-  onStopped: () => void;
+  onStopped: (index: number) => void;
   symbolSize?: number;
   reelWidth?: number;
 }
@@ -25,20 +25,15 @@ interface SlotReelProps {
 export const SlotReel: React.FC<SlotReelProps> = ({ speed, targetIndex, highlight, isSpinning, reelIndex, onStopped, symbolSize = SYMBOL_SIZE, reelWidth = SYMBOL_SIZE + 20 }) => {
   const scrollY = useRef(new Animated.Value(0)).current;
   const reducedMotion = useReducedMotion();
-  const [strip, setStrip] = useState<number[]>(() => {
-    const initial: number[] = [];
-    for (let i = 0; i < VISIBLE_SYMBOLS; i++) {
-      initial.push(i === 1 ? targetIndex : (targetIndex + i + 1) % SLOT_SYMBOLS.length);
-    }
-    return initial;
-  });
+  const [strip, setStrip] = useState(() => generateStrip(targetIndex, VISIBLE_SYMBOLS, reelIndex));
   const prevSpinningRef = useRef(false);
   useEffect(() => () => { scrollY.stopAnimation(); }, [scrollY]);
 
   useEffect(() => {
     if (isSpinning && !prevSpinningRef.current) {
       const fast = reducedMotion || speed === 0;
-      const newStrip = generateStrip(targetIndex, fast ? VISIBLE_SYMBOLS : undefined);
+      const previous = strip[strip.length - Math.ceil(VISIBLE_SYMBOLS / 2)];
+      const newStrip = generateStrip(targetIndex, fast ? VISIBLE_SYMBOLS : undefined, reelIndex, previous);
       setStrip(newStrip);
       scrollY.setValue(0);
 
@@ -53,7 +48,7 @@ export const SlotReel: React.FC<SlotReelProps> = ({ speed, targetIndex, highligh
       }).start(({ finished }) => {
         if (finished) {
           SoundManager.play('stop');
-          onStopped();
+          onStopped(reelIndex);
         }
       });
     }
@@ -63,21 +58,21 @@ export const SlotReel: React.FC<SlotReelProps> = ({ speed, targetIndex, highligh
   return (
     <View style={styles.reelContainer} accessible
       accessibilityLabel={isSpinning ? `リール${reelIndex + 1}、回転中` : `リール${reelIndex + 1}、${SLOT_SYMBOLS[targetIndex].name}`}>
-      <View style={[styles.reelWindow, { width: reelWidth, height: symbolSize * VISIBLE_SYMBOLS }]}>
+      <View style={[styles.reelWindow, { width: reelWidth, height: symbolSize * VISIBLE_SYMBOLS + 2 }]}>
         <Animated.View
           style={[styles.strip, { transform: [{ translateY: scrollY }] }]}
         >
           {strip.map((symbolIndex, i) => (
             <View key={i} style={[styles.symbolCell, { width: reelWidth - 2, height: symbolSize }]}>
-              <ClassicSlotSymbol id={SLOT_SYMBOLS[symbolIndex].id} size={symbolSize * 0.78} />
+              <ClassicSlotSymbol id={SLOT_SYMBOLS[symbolIndex].id} size={symbolSize * 0.92} />
             </View>
           ))}
         </Animated.View>
-        <LinearGradient pointerEvents="none" colors={['rgba(61,79,151,0.24)', 'rgba(255,255,255,0)', 'rgba(61,79,151,0.22)']}
+        <LinearGradient pointerEvents="none" colors={['rgba(17,25,58,0.46)', 'rgba(255,255,255,0)', 'rgba(17,25,58,0.46)']}
           locations={[0, 0.5, 1]} style={StyleSheet.absoluteFill} />
       </View>
 
-      <View style={[styles.payline, highlight && styles.matched, { top: symbolSize, height: symbolSize }]} pointerEvents="none" />
+      <View style={[styles.payline, highlight && styles.matched, { top: symbolSize + 1, height: symbolSize }]} pointerEvents="none" />
     </View>
   );
 };

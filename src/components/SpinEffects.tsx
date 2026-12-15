@@ -17,8 +17,8 @@ type Outcome = ReturnType<typeof outcomeFor>;
 const banners = {
   miss: { title: 'NO MATCH', color: COLORS.ice, duration: 350 },
   pair: { title: 'PAIR', color: COLORS.sky, duration: 520 },
-  triple: { title: 'TRIPLE!', color: CABINET.yellow, duration: 1150 },
-  seven: { title: '777 JACKPOT', color: CABINET.yellow, duration: 1800 },
+  triple: { title: 'TRIPLE!', color: CABINET.yellow, duration: 650 },
+  seven: { title: '777 JACKPOT', color: CABINET.yellow, duration: 800 },
 };
 
 function useProgress(duration: number, onFinish?: (done: boolean) => void) {
@@ -44,7 +44,7 @@ export function ResultBanner({ outcome, reduced }: { outcome: Outcome; reduced: 
   const translateY = progress.interpolate({ inputRange: [0, 1], outputRange: [-16, 0] });
   const motion = outcome === 'miss' ? { transform: [{ translateY }] } : { transform: [{ scale }] };
   return (
-    <Animated.View style={!reduced && motion}>
+    <Animated.View style={[{maxWidth: '100%'}, !reduced && motion]}>
       <Text style={[styles.banner, { color }]} numberOfLines={1} adjustsFontSizeToFit>{title}</Text>
     </Animated.View>
   );
@@ -66,18 +66,18 @@ export function AwardPanel({ result, reduced }: { result: SpinResult; reduced: b
   return (
     <View style={styles.award}>
       {result.isWin ? <>
-        <Text style={styles.caption}>合計配当</Text>
-        <Text numberOfLines={1} adjustsFontSizeToFit style={styles.amount}>
+        <Text allowFontScaling={false} style={styles.caption}>合計配当</Text>
+        <Text numberOfLines={1} adjustsFontSizeToFit allowFontScaling={false} style={styles.amount}>
           {(reduced ? result.rawPayout : count).toLocaleString()}
         </Text>
-      </> : <Text style={styles.miss}>はずれ</Text>}
+      </> : <Text maxFontSizeMultiplier={1.2} style={styles.miss}>はずれ</Text>}
     </View>
   );
 }
 
 export function MissSweep() {
   const progress = useProgress(570);
-  const translateY = progress.interpolate({ inputRange: [0, 1], outputRange: [-52, 178] });
+  const translateY = progress.interpolate({ inputRange: [0, 1], outputRange: [-52, 206] });
   const opacity = progress.interpolate({ inputRange: [0, 0.35, 1], outputRange: [0, 0.5, 0] });
   return (
     <View style={styles.sweepWindow} pointerEvents="none">
@@ -124,7 +124,7 @@ function Prize({ index, progress }: { index: number; progress: Animated.Value })
 
 export function CoinBurst({ jackpot }: { jackpot: boolean }) {
   const [finished, setFinished] = useState(false);
-  const progress = useProgress(jackpot ? 2100 : 1550, setFinished);
+  const progress = useProgress(jackpot ? 680 : 570, setFinished);
   if (finished) return null;
   return (
     <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
@@ -137,12 +137,12 @@ export function CoinBurst({ jackpot }: { jackpot: boolean }) {
 
 const styles = StyleSheet.create({
   banner: {
-    fontSize: 28, fontStyle: 'italic', fontWeight: '900', paddingHorizontal: 6,
+    fontSize: 24, fontStyle: 'italic', fontWeight: '900', paddingHorizontal: 6,
     textShadowColor: CABINET.recess, textShadowOffset: { width: 2, height: 3 }, textShadowRadius: 0,
   },
-  award: { width: 130, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.carbon },
+  award: { width: 100, alignItems: 'center', justifyContent: 'center', backgroundColor: CABINET.recess },
   caption: { fontSize: 10, fontWeight: '700', letterSpacing: 1, color: COLORS.ice },
-  amount: { fontSize: 29, fontWeight: '900', fontVariant: ['tabular-nums'], color: CABINET.yellow },
+  amount: { fontSize: 20, fontWeight: '900', fontVariant: ['tabular-nums'], color: CABINET.yellow },
   miss: { fontSize: 18, fontWeight: '700', color: COLORS.ice },
   sweepWindow: { ...StyleSheet.absoluteFill, overflow: 'hidden' },
   sweep: { height: 52, borderBottomWidth: 2, borderBottomColor: COLORS.white },

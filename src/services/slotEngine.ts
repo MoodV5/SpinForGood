@@ -1,6 +1,6 @@
 // Slot engine: probability-weighted random selection with luck-adjusted odds
 
-import { BET_OPTIONS, SLOT_SYMBOLS, SlotSymbol, STRIP_LENGTH } from '../constants/slotConfig';
+import { BET_OPTIONS, SLOT_SYMBOLS, SlotSymbol, STRIP_LENGTH, VISIBLE_SYMBOLS } from '../constants/slotConfig';
 
 /**
  * Select a random symbol index using the given probability weights.
@@ -113,20 +113,31 @@ export function spin(bet: number, selfReturnRate: number, randomNumber = Math.ra
   };
 }
 
-/**
- * Generate a strip of symbol indices for visual reel animation.
- */
-export function generateStrip(targetIndex: number, length: number = STRIP_LENGTH): number[] {
-  const strip: number[] = [];
-  const numSymbols = SLOT_SYMBOLS.length;
+// Each reel shows every symbol once per turn. This order is for display only.
+const REEL_ORDERS = [
+  [0, 1, 2, 3, 4],
+  [0, 2, 4, 1, 3],
+  [0, 3, 1, 4, 2],
+];
 
-  for (let i = 0; i < length; i++) {
-    if (i === length - 2) {
-      strip.push(targetIndex);
-    } else {
-      strip.push(Math.floor(Math.random() * numSymbols));
-    }
+export function generateStrip(
+  targetIndex: number,
+  length: number = STRIP_LENGTH,
+  reelIndex = 0,
+  previousIndex?: number,
+): number[] {
+  const order = REEL_ORDERS[reelIndex];
+  const count = order.length;
+  const wrap = (position: number) => ((position % count) + count) % count;
+  const center = Math.floor(VISIBLE_SYMBOLS / 2);
+  const target = order.indexOf(targetIndex);
+  let travel = length - VISIBLE_SYMBOLS;
+
+  // Add a partial turn so the first frame matches the previous stop.
+  if (travel > 0 && previousIndex !== undefined) {
+    travel += wrap(target - order.indexOf(previousIndex) - travel);
   }
 
-  return strip;
+  const first = target - center - travel;
+  return Array.from({ length: travel + VISIBLE_SYMBOLS }, (_, i) => order[wrap(first + i)]);
 }

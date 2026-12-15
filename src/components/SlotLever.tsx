@@ -89,7 +89,7 @@ export const SlotLever: React.FC<SlotLeverProps> = ({ onPull, disabled, onDragSt
       <LinearGradient colors={CHROME} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
     </Animated.View>
     <Animated.View style={[styles.handleTarget, touchStyle, { transform: [{ translateY: pullY }] }]}
-      accessible accessibilityRole="button" accessibilityLabel="レバーを引いてスピン" accessibilityState={{ disabled }}
+      accessible accessibilityRole="button" accessibilityLabel="レバーを引いてスピン" aria-disabled={disabled}
       accessibilityActions={[{ name: 'activate', label: 'スピンする' }]}
       onAccessibilityAction={event => { if (event.nativeEvent.actionName === 'activate' && !latest.current.disabled) latest.current.onPull(); }}
       onTouchStart={beginDrag}
